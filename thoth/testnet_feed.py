@@ -161,6 +161,7 @@ class FeedAdapter:
         if not self.supervisor.client:raise ValueError('Testnet is not connected')
         cfg=Settings(**{k:v for k,v in self.supervisor.load()['config'].items() if k in Settings.model_fields})
         if cfg.timeframe!=interval:raise ValueError('Strategy timeframe changed during download; waiting for next scan')
+        if cfg.strategy=='crypto_ob_strength_1h_all50_closeonly':return self.closed_hour_inputs(symbol)
         if cfg.strategy in REJECTION_STRATEGIES:return self.staged_primary_inputs(symbol,'240')
         if cfg.strategy in ('order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early'):
             return self.closed_hour_inputs(symbol)

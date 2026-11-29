@@ -17,7 +17,7 @@ async function api(path,method='GET',body,{controller=new AbortController(),time
  const timeout=setTimeout(()=>controller.abort(),timeoutMs);
  try{const response=await fetch('/api/'+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,signal:controller.signal,...(cache?{cache}:{})});
  if(response.status===401){location.href='/login';throw Error('Sign in required')}
- const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail));return data;
+ const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:Array.isArray(data.detail)?data.detail.map(e=>String(e.msg||'Invalid setting').replace(/^Value error, /,'')).join('\n'):'Request failed');return data;
  }finally{clearTimeout(timeout)}
 }
 const chartNYFormatter=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'});
@@ -198,7 +198,7 @@ function renderPnLTrailingStatus(account,settings){
 }
 function renderTrailingDescription(){const enabled=$('trailing_enabled').checked;for(const id of ['trailing_activation_pct','trailing_distance_pct','trailingBasis','trailingActivationBasis'])$(id).closest('label').hidden=!enabled;$('trailingDescription').textContent=enabled?'Activation uses '+($('trailingActivationBasis').value==='price'?'a favorable mark-price move from entry':'mark-price profit divided by the trade’s original margin')+', excluding fees. Distance uses '+($('trailingBasis').value==='price'?'a percentage of the best observed mark price':'a percentage of the original margin, converted to a fixed price distance')+'. Activation does not guarantee a profitable exit. Applies to new positions. The server samples prices and tightens a verified Bybit stop; during an outage the last confirmed stop stays on Bybit, but does not keep trailing.':'Trailing is off for new positions. Existing positions keep their original trailing settings and dollar stop.';}
 $('settings').oninput=()=>{dirty=true;renderStrategyDescription();renderTrailingDescription()};
-async function saveSettings(){try{const cfg=collect();updateAccount(await api('live/settings','PUT',cfg));if(cfg.symbols.length===1&&watchlist.some(x=>x.selectable&&x.symbol===cfg.symbols[0]))$('symbol').value=cfg.symbols[0];renderSettings();render();message('Settings saved. Existing positions keep their original size and dollar stop.');$('symbolSaveMessage').textContent='Saved trading symbols: '+current().settings.symbols.join(', ');loadChart()}catch(e){message(e.message);$('symbolSaveMessage').textContent=e.message}}
+async function saveSettings(){try{const cfg=collect();if(typeof validateCryptoStrengthSymbols==='function')validateCryptoStrengthSymbols(cfg);updateAccount(await api('live/settings','PUT',cfg));if(cfg.symbols.length===1&&watchlist.some(x=>x.selectable&&x.symbol===cfg.symbols[0]))$('symbol').value=cfg.symbols[0];renderSettings();render();message('Settings saved. Existing positions keep their original size and dollar stop.');$('symbolSaveMessage').textContent='Saved trading symbols: '+current().settings.symbols.join(', ');loadChart()}catch(e){message(e.message);$('symbolSaveMessage').textContent=e.message}}
 $('settings').onsubmit=e=>{e.preventDefault();saveSettings()};
 $('saveSymbols').onclick=saveSettings;
 $('search').oninput=renderWatchlist;

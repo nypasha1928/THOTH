@@ -95,6 +95,30 @@ class ApiTests(unittest.TestCase):
         self.assertEqual((saved['coin_breakeven_trigger_dollars'],saved['coin_breakeven_action_dollars']),(.5,.1))
         self.assertEqual(self.client.get('/api/live/analysis?strategy='+STRATEGY).status_code,200)
 
+    def test_all50_no_sma_strength_defaults_and_edits_accept_research_universe(self):
+        import json
+        from thoth.crypto_ob_all50 import STRATEGY,LIST,THRESHOLDS,EXIT_THRESHOLDS
+        cfg=self.client.get('/api/live').json()['config']
+        response=self.client.put('/api/live/settings',json={**cfg,'strategy':STRATEGY,'symbols':list(THRESHOLDS),'active_symbol_list':LIST})
+        self.assertEqual(response.status_code,200,response.text);saved=response.json();cfg=saved['config']
+        self.assertFalse(saved['entries']);self.assertEqual(len(cfg['symbols']),50)
+        self.assertEqual((cfg['timeframe'],cfg['opposite_action'],cfg['stop_dollars']),('60','close_only',.5))
+        self.assertEqual(cfg['coin_pnl_trailing_activation_dollars'],2)
+        self.assertTrue(saved['entry_filters']['crypto_ob_all50']['enabled']);self.assertFalse(saved['entry_filters']['sma200']['enabled'])
+        edited=self.client.put('/api/live/settings',json={**cfg,'position_value':60,'max_positions':20,'stop_dollars':.7,'coin_pnl_trailing_activation_dollars':1.5,'coin_pnl_trailing_drop_dollars':.2,'symbols':['SOLUSDT']})
+        self.assertEqual(edited.status_code,200,edited.text);config=edited.json()['config']
+        self.assertEqual((config['position_value'],config['max_positions'],config['stop_dollars'],config['coin_pnl_trailing_activation_dollars'],config['coin_pnl_trailing_drop_dollars']),(60,20,.7,1.5,.2))
+        catalogue=self.client.get('/api/live/market-leaders').json();self.assertEqual(catalogue['crypto_ob_all50']['entry_thresholds'],THRESHOLDS)
+        self.assertEqual(catalogue['crypto_ob_all50']['exit_thresholds'],EXIT_THRESHOLDS);self.assertEqual(len(catalogue[LIST]),50)
+        self.assertEqual(self.client.get('/api/live/analysis?strategy='+STRATEGY).status_code,200)
+        data=json.loads((Path(__file__).parent/'fixtures/crypto_ob_all50_1h.json').read_text());rows=data['rows'];now=rows[-1]['time']+3605
+        for interval in ['60','240']:
+            with patch('thoth.app.candles',return_value=rows),patch('time.time',return_value=now):
+                result=self.client.get('/api/chart/SOLUSDT?interval='+interval+'&environment=live&include_order_block=true')
+            self.assertEqual(result.status_code,200,result.text)
+        unsupported=self.client.put('/api/live/settings',json={**config,'symbols':['NVDAUSDT']})
+        self.assertEqual(unsupported.status_code,422);self.assertIn('No tested all50 strength',unsupported.text)
+
     def test_two_separate_tested_rejection_presets_save_without_activation_and_chart(self):
         import json
         from thoth.rejection_profiles import OB175,SMA_FIRST
