@@ -27,10 +27,12 @@ def apply_preset(cfg):
         'coin_breakeven_enabled':False})
 
 class RetestState:
-    def __init__(self,symbol,checkpoint=None,interval='240'):
+    def __init__(self,symbol,checkpoint=None,interval='240',strategy=STRATEGY):
+        from .rejection_profiles import OB_STRATEGIES
+        if strategy not in OB_STRATEGIES:raise ValueError('Invalid OB rejection strategy')
         from .order_block import OrderBlockState
         if interval!='240':raise ValueError('Second OB rejection requires CLOSED4h candles')
-        self.identity=dict(strategy=STRATEGY,version=1,symbol=symbol,interval=interval)
+        self.identity=dict(strategy=strategy,version=1,symbol=symbol,interval=interval)
         if checkpoint and checkpoint.get('identity')!=self.identity:
             raise ValueError('OB second-rejection checkpoint identity mismatch')
         self.symbol=symbol
@@ -61,7 +63,7 @@ class RetestState:
                 z['visits']+=1;z['armed']=False
                 if z['visits']==1:z['first_visit']=deepcopy(row)
                 if z['visits']==2 and (close>zh if side=='Long' else close<zl):
-                    candidates.append(dict(strategy=STRATEGY,version=1,symbol=self.symbol,timeframe='240',
+                    candidates.append(dict(strategy=self.identity['strategy'],version=1,symbol=self.symbol,timeframe='240',
                         side=side,signal_bar=row['time'],closed_at=row['time']+DURATION,
                         zone_id=z['id'],zone_formed_at=z['formed_at'],zone_pivot_time=z['pivot_time'],
                         zone_high=zh,zone_low=zl,visit=2,first_visit=deepcopy(z['first_visit']),
@@ -98,10 +100,10 @@ class RetestState:
             signal_diagnostic=diagnostic,zones=zones,
             events=[dict(kind='bullish_second_rejection' if signal=='Long' else 'bearish_second_rejection',side=signal)] if signal else [])
 
-def validate_entry(symbol,side,context,now,price=None):
+def validate_entry(symbol,side,context,now,price=None,*,strategy=STRATEGY):
     d=(context or {}).get('ob_second_rejection') or {}
     expected=int(now)//DURATION*DURATION-DURATION
-    if (d.get('strategy')!=STRATEGY or d.get('version')!=1 or d.get('symbol')!=symbol
+    if (d.get('strategy')!=strategy or d.get('version')!=1 or d.get('symbol')!=symbol
             or d.get('timeframe')!='240' or side not in ('Long','Short') or d.get('side')!=side
             or d.get('signal_bar')!=expected or d.get('closed_at')!=expected+DURATION
             or d.get('visit')!=2 or d.get('filters')!='none'):
