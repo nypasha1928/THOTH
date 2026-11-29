@@ -165,7 +165,7 @@ class Engine:
                 raise ValueError('Position already open in this direction')
             current['mark'] = order.price
             self.close(s, current, 'Opposite paper signal')
-            if s['settings']['strategy'] in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours'):
+            if s['settings']['strategy'] in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours','crypto_ob_strength_1h_all50_closeonly'):
                 s['signals']=(s['signals']+[order.signal_id])[-10000:]
                 return True
             self.risk(s)
@@ -231,12 +231,14 @@ class Engine:
                         from .rejection_profiles import validate_entry
                         if any(p['symbol']==symbol for p in s['positions']):continue
                         validate_entry(symbol,observation['signal'],observation.get('entry_context'),utcnow().timestamp(),observation['mark'],strategy=cfg['strategy'])
-                    if cfg['strategy'] in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours'):
+                    if cfg['strategy'] in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours','crypto_ob_strength_1h_all50_closeonly'):
                         from .crypto_ob_sma200 import validate_entry,validate_exit
                         if cfg['strategy']=='crypto_ob_strength_sma200_hours':
                             from .crypto_ob_hours import validate_entry,validate_exit
                         if cfg['strategy']=='crypto_ob_strength_daily_sma750_hours':
                             from .crypto_ob_daily import validate_entry,validate_exit
+                        if cfg['strategy']=='crypto_ob_strength_1h_all50_closeonly':
+                            from .crypto_ob_all50 import validate_entry,validate_exit
                         held=next((p for p in s['positions'] if p['symbol']==symbol),None)
                         check=validate_exit if held else validate_entry
                         check(symbol,observation['signal'],observation.get('entry_context'),utcnow().timestamp())

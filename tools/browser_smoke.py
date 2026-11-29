@@ -278,6 +278,39 @@ with tempfile.TemporaryDirectory(prefix='thoth-ui-') as d:
     page.locator('#settings button.primary').click();expect(page.locator('#message')).to_contain_text('Settings saved')
     assert writes[-1][1]['coin_pnl_trailing_activation_dollars']==1.4
     page.wait_for_function('(id) => formDraft.strategy===id && !dirty',arg=strategy)
+   page.select_option('#strategyLogic','crypto_ob_strength_1h_all50_closeonly')
+   expect(page.locator('#activeSymbolList')).to_have_value('crypto_ob_all50_candidates')
+   expect(page.locator('#cryptoStrengthValues tr')).to_have_count(51)
+   expect(page.locator('#cryptoStrengthSettings')).to_contain_text('NO SMA200')
+   expect(page.locator('#strategyTf')).to_have_value('60');expect(page.locator('#oppositeAction')).to_have_value('close_only')
+   expect(page.locator('#coin_pnl_trailing_activation_dollars')).to_have_value('2')
+   expect(page.locator('#coin_pnl_trailing_drop_dollars')).to_have_value('0.1')
+   expect(page.locator('#stop_dollars')).to_have_value('0.5');expect(page.locator('#stop_dollars')).to_be_enabled()
+   expect(page.locator('#coin_breakeven_enabled')).to_be_enabled();expect(page.locator('#take_profit_enabled')).to_be_enabled()
+   assert len(page.evaluate('formDraft.symbols'))==50
+   page.locator('#settings button.primary').click();expect(page.locator('#message')).to_contain_text('Settings saved')
+   assert writes[-1][1]['strategy']=='crypto_ob_strength_1h_all50_closeonly' and writes[-1][1]['crypto_ob_all50_preset_applied']
+   page.wait_for_function("() => formDraft.strategy==='crypto_ob_strength_1h_all50_closeonly' && !dirty")
+   page.fill('#stop_dollars','0.7');page.fill('#position_value','60');page.fill('#max_positions','20')
+   page.fill('#coin_pnl_trailing_activation_dollars','1.5');page.fill('#coin_pnl_trailing_drop_dollars','0.2')
+   page.locator('#settings button.primary').click();expect(page.locator('#message')).to_contain_text('Settings saved')
+   assert writes[-1][1]['stop_dollars']==.7 and writes[-1][1]['position_value']==60 and writes[-1][1]['max_positions']==20
+   assert writes[-1][1]['coin_pnl_trailing_activation_dollars']==1.5 and writes[-1][1]['coin_pnl_trailing_drop_dollars']==.2
+   page.wait_for_function("() => formDraft.strategy==='crypto_ob_strength_1h_all50_closeonly' && !dirty")
+   page.select_option('#strategyLogic','sr_breakout');page.select_option('#strategyLogic','crypto_ob_strength_1h_all50_closeonly')
+   expect(page.locator('#stop_dollars')).to_have_value('0.7');expect(page.locator('#coin_pnl_trailing_activation_dollars')).to_have_value('1.5')
+   before_reset=len(writes);page.locator('#applyCryptoExitPreset').click()
+   expect(page.locator('#stop_dollars')).to_have_value('0.5');expect(page.locator('#coin_pnl_trailing_activation_dollars')).to_have_value('2')
+   assert len(writes)==before_reset # explicit draft reset is not a save or activation
+   page.select_option('#strategyLogic','crypto_ob_strength_1h_close')
+   page.evaluate("() => {formDraft.symbols=['BTCUSDT'];dirty=true;}")
+   before_error=len(writes);page.locator('#settings button.primary').click()
+   expect(page.locator('#message')).to_contain_text('no configured strength for: BTCUSDT')
+   expect(page.locator('#message')).to_contain_text('All 50 Strength')
+   assert len(writes)==before_error
+   page.route('**/api/test-invalid-settings',lambda route:route.fulfill(status=422,json={'detail':[{'msg':'Value error, Choose supported symbols','input':{'synthetic':'not-for-display'}}]}))
+   friendly=page.evaluate("async () => {try{await api('test-invalid-settings','PUT',{});}catch(e){return e.message}}")
+   assert friendly=='Choose supported symbols' and 'not-for-display' not in friendly
    page.select_option('#strategyLogic','price_sma50_30m_close')
    expect(page.locator('#stop_dollars')).to_be_enabled()
    expect(page.locator('#strategyTf')).to_have_value('30');expect(page.locator('#strategyTf')).to_be_disabled()

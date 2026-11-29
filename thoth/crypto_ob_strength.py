@@ -64,6 +64,8 @@ def apply_exit_preset(cfg):
     Once saved, trailing controls remain editable and later saves preserve them.
     Existing owner stops are not rewritten and no entry permission is changed.
     """
+    from .crypto_ob_all50 import STRATEGY as ALL50,apply_preset as all50_preset
+    if cfg.strategy==ALL50:return all50_preset(cfg)
     from .rejection_profiles import apply_preset
     if cfg.strategy in REJECTION_STRATEGIES:return apply_preset(cfg)
     from .crypto_ob_sma200 import STRATEGY as SMA200_STRATEGY

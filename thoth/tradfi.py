@@ -37,7 +37,8 @@ def default_symbol_lists():
     from .market_leaders import MAIN_LEADERS,TRADFI_LEADERS
     from .crypto_ob_strength import LIST,THRESHOLDS
     from .crypto_ob_hours import LIST as HOURS_LIST,ENTRY_THRESHOLDS as HOURS_THRESHOLDS
-    return {HOURS_LIST:list(HOURS_THRESHOLDS),LIST:list(THRESHOLDS),'main':[], 'tradfi':list(TRADFI_SYMBOLS),'main_leaders':list(MAIN_LEADERS),'tradfi_leaders':list(TRADFI_LEADERS)}
+    from .crypto_ob_all50 import LIST as ALL_LIST,THRESHOLDS as ALL_THRESHOLDS
+    return {ALL_LIST:list(ALL_THRESHOLDS),HOURS_LIST:list(HOURS_THRESHOLDS),LIST:list(THRESHOLDS),'main':[], 'tradfi':list(TRADFI_SYMBOLS),'main_leaders':list(MAIN_LEADERS),'tradfi_leaders':list(TRADFI_LEADERS)}
 
 EXCLUDED_SYMBOLS=frozenset({'EIDOUSDT','EQTUSDT','STMUSDT'})
 

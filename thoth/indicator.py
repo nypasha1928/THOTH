@@ -58,14 +58,16 @@ def evaluate(rows, cfg, now=None, *, symbol=None):
         symbol=symbol or (cfg.symbols[0] if len(cfg.symbols)==1 else None)
         if symbol is None:raise ValueError('Order Block retest requires a symbol')
         return reference(rows,symbol,now,cfg.strategy)
-    if cfg.strategy in ('crypto_ob_strength_1h_close','crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours'):
+    if cfg.strategy in ('crypto_ob_strength_1h_close','crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours'):
         from .crypto_ob_strength import StrengthState
-        if cfg.strategy in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours'):
+        if cfg.strategy in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours','crypto_ob_strength_1h_all50_closeonly'):
             from .crypto_ob_sma200 import StrengthState
             if cfg.strategy=='crypto_ob_strength_sma200_hours':
                 from .crypto_ob_hours import StrengthState
             if cfg.strategy=='crypto_ob_strength_daily_sma750_hours':
                 from .crypto_ob_daily import StrengthState
+            if cfg.strategy=='crypto_ob_strength_1h_all50_closeonly':
+                from .crypto_ob_all50 import StrengthState
         symbol=symbol or (cfg.symbols[0] if len(cfg.symbols)==1 else None)
         if symbol is None:raise ValueError('Per-coin Order Block strength requires a symbol')
         state=StrengthState(symbol,interval=cfg.timeframe)
