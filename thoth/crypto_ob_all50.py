@@ -2,7 +2,7 @@
 from math import isfinite
 from .crypto_ob_hours import THRESHOLDS as RESEARCH_THRESHOLDS
 STRATEGY='crypto_ob_strength_1h_all50_closeonly'
-NAME='Crypto OB · 1h Close · All 50 Strength · No SMA · $2 Preset'
+NAME='Crypto OB · 1h Close · All 50 Strength · No SMA · 3% Lower Exit · $2 Preset'
 LIST='crypto_ob_all50_candidates'
 THRESHOLDS=dict(RESEARCH_THRESHOLDS)
 # Exact floating-point ratio from the matched raw-width research simulator.
