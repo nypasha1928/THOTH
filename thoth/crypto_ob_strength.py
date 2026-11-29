@@ -63,6 +63,8 @@ def apply_exit_preset(cfg):
     Once saved, trailing controls remain editable and later saves preserve them.
     Existing owner stops are not rewritten and no entry permission is changed.
     """
+    from .ob_second_rejection import STRATEGY as RETEST_STRATEGY,apply_preset
+    if cfg.strategy==RETEST_STRATEGY:return apply_preset(cfg)
     from .crypto_ob_sma200 import STRATEGY as SMA200_STRATEGY
     from .crypto_ob_hours import STRATEGY as HOURS_STRATEGY
     from .crypto_ob_daily import STRATEGY as DAILY_STRATEGY

@@ -159,6 +159,7 @@ class Engine:
             raise ValueError('Symbol is not enabled')
         current = next((p for p in s['positions'] if p['symbol'] == order.symbol), None)
         if current:
+            if s['settings'].get('opposite_action')=='ignore':raise ValueError('Position already open; entry signals ignored, protections remain active')
             if current['side'] == order.side:
                 raise ValueError('Position already open in this direction')
             current['mark'] = order.price
@@ -225,6 +226,10 @@ class Engine:
                 if previous is None or not observation.get('signal') or s['status'] != 'running':
                     continue
                 try:
+                    if cfg['strategy']=='ob_4h_second_rejection_close':
+                        from .ob_second_rejection import validate_entry
+                        if any(p['symbol']==symbol for p in s['positions']):continue
+                        validate_entry(symbol,observation['signal'],observation.get('entry_context'),utcnow().timestamp(),observation['mark'])
                     if cfg['strategy'] in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours'):
                         from .crypto_ob_sma200 import validate_entry,validate_exit
                         if cfg['strategy']=='crypto_ob_strength_sma200_hours':
@@ -236,6 +241,9 @@ class Engine:
                         check(symbol,observation['signal'],observation.get('entry_context'),utcnow().timestamp())
                     self._place(s, PaperOrder(symbol=symbol, side=observation['signal'],
                         price=observation['mark'], signal_id=f'{identity}:{symbol}:{stamp}'), origin='automatic')
+                    if cfg['strategy']=='ob_4h_second_rejection_close':
+                        p=next((p for p in s['positions'] if p['symbol']==symbol),None)
+                        if p:p['ob_second_rejection']=json.loads(json.dumps(observation['entry_context']['ob_second_rejection']))
                 except ValueError as exc:
                     self.event(s, f'{symbol} paper signal skipped: {exc}')
             self.save(db, s)
