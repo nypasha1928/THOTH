@@ -1,4 +1,5 @@
 """Reference-comparison receipts invalidate when code or strategy changes."""
+from .rejection_profiles import OB175, SMA_FIRST
 import hashlib
 import json
 from pathlib import Path
@@ -9,7 +10,7 @@ STRATEGY_FIELDS=('strategy','timeframe','pivot_long','pivot_short','major','mino
 
 def source_fingerprint():
     h=hashlib.sha256()
-    for relative in ('thoth/indicator.py','thoth/indicator_core.py','thoth/indicator_stream.py','thoth/sma_cross.py','thoth/price_sma50.py','thoth/crypto_ob_strength.py','thoth/crypto_ob_hours.py','thoth/crypto_ob_daily.py','thoth/ob_second_rejection.py','thoth/trend_pullback.py','thoth/trend_pullback_live.py','thoth/trend_breakout_live.py','thoth/major_pullback_intrabar.py','thoth/sma_intrabar.py','thoth/intrabar_entry.py','thoth/sr_volume.py','thoth/sr_unfiltered.py','thoth/sr_bounce.py','thoth/inverse_entry_delay.py','thoth/volume_delta.py','thoth/staged_entry.py','thoth/two_direction_gate.py','thoth/closed_two_direction.py','thoth/closed_sr_rsi.py','thoth/delayed_30m.py','thoth/sr_bounce.py','thoth/order_block.py','thoth/order_block_sr.py','thoth/closed_order_block_sr.py','thoth/entry_diagnostics.py','thoth/signal_stretch.py','thoth/order_block_exit.py','reference/order_block_salem_uploaded.pine','thoth/rsi.py','thoth/daily_sr_rsi.py','reference/volume_delta_vwap_uploaded.pine','reference/ml_rsi_900_uploaded.pine','thoth/early_hour.py','thoth/volume_delta_midpoint.py','thoth/volume_delta_windows.py','thoth/late_hour_comparison.py','thoth/timeframes.py','reference/support_resistance.pine'):
+    for relative in ('thoth/indicator.py','thoth/indicator_core.py','thoth/indicator_stream.py','thoth/sma_cross.py','thoth/price_sma50.py','thoth/crypto_ob_strength.py','thoth/crypto_ob_hours.py','thoth/crypto_ob_daily.py','thoth/ob_second_rejection.py','thoth/rejection_profiles.py','thoth/sma50_rejection.py','thoth/trend_pullback.py','thoth/trend_pullback_live.py','thoth/trend_breakout_live.py','thoth/major_pullback_intrabar.py','thoth/sma_intrabar.py','thoth/intrabar_entry.py','thoth/sr_volume.py','thoth/sr_unfiltered.py','thoth/sr_bounce.py','thoth/inverse_entry_delay.py','thoth/volume_delta.py','thoth/staged_entry.py','thoth/two_direction_gate.py','thoth/closed_two_direction.py','thoth/closed_sr_rsi.py','thoth/delayed_30m.py','thoth/sr_bounce.py','thoth/order_block.py','thoth/order_block_sr.py','thoth/closed_order_block_sr.py','thoth/entry_diagnostics.py','thoth/signal_stretch.py','thoth/order_block_exit.py','reference/order_block_salem_uploaded.pine','thoth/rsi.py','thoth/daily_sr_rsi.py','reference/volume_delta_vwap_uploaded.pine','reference/ml_rsi_900_uploaded.pine','thoth/early_hour.py','thoth/volume_delta_midpoint.py','thoth/volume_delta_windows.py','thoth/late_hour_comparison.py','thoth/timeframes.py','reference/support_resistance.pine'):
         path=ROOT/relative
         h.update(relative.encode());h.update(path.read_bytes())
     return h.hexdigest()
@@ -28,6 +29,9 @@ def strategy_fingerprint(cfg):
     if values.get('strategy')=='ob_4h_second_rejection_close':
         from .ob_second_rejection import POLICY
         parameters['ob_second_rejection_v1']=POLICY
+    if values.get('strategy') in (OB175,SMA_FIRST):
+        from .rejection_profiles import policy
+        parameters['rejection_profile_v1']=policy(values['strategy'])
     if values.get('strategy')=='order_block_sr_1h_early':parameters['direction_filter_version']='1h_closed_sma200_v1'
     if values.get('strategy')=='crypto_ob_strength_1h_close':
         from .crypto_ob_strength import THRESHOLDS

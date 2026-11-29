@@ -95,6 +95,32 @@ class ApiTests(unittest.TestCase):
         self.assertEqual((saved['coin_breakeven_trigger_dollars'],saved['coin_breakeven_action_dollars']),(.5,.1))
         self.assertEqual(self.client.get('/api/live/analysis?strategy='+STRATEGY).status_code,200)
 
+    def test_two_separate_tested_rejection_presets_save_without_activation_and_chart(self):
+        import json
+        from thoth.rejection_profiles import OB175,SMA_FIRST
+        for strategy,trigger,flag,fixture in [(OB175,1.75,'ob_second_rejection175_preset_applied','ob_second_rejection_4h.json'),(SMA_FIRST,2,'sma50_first_rejection_preset_applied','sma50_rejection_4h.json')]:
+            cfg=self.client.get('/api/live').json()['config']
+            result=self.client.put('/api/live/settings',json={**cfg,'strategy':strategy,'symbols':['ETHUSDT']})
+            self.assertEqual(result.status_code,200,result.text);saved=result.json();cfg=saved['config']
+            self.assertFalse(saved['entries']);self.assertEqual((cfg['timeframe'],cfg['opposite_action']),('240','ignore'))
+            self.assertEqual((cfg['position_value'],cfg['max_positions'],cfg['stop_dollars']),(50,10,.5))
+            self.assertEqual((cfg['coin_pnl_trailing_activation_dollars'],cfg['coin_pnl_trailing_drop_dollars']),(trigger,.1))
+            self.assertTrue(cfg[flag]);self.assertFalse(saved['entry_filters']['sma200']['enabled'])
+            self.assertEqual(saved['entry_filters']['sma50_rejection']['enabled'],strategy==SMA_FIRST)
+            self.assertEqual(saved['entry_filters']['ob_second_rejection']['enabled'],strategy==OB175)
+            edited=self.client.put('/api/live/settings',json={**cfg,'stop_dollars':.7,'coin_pnl_trailing_activation_dollars':1.4})
+            self.assertEqual(edited.json()['config']['stop_dollars'],.7)
+            self.assertEqual(edited.json()['config']['coin_pnl_trailing_activation_dollars'],1.4)
+            data=json.loads((Path(__file__).parent/'fixtures'/fixture).read_text());rows=data['rows'];now=rows[-1]['time']+14400+5
+            with patch('thoth.app.candles',return_value=rows),patch('time.time',return_value=now):
+                result=self.client.get('/api/chart/ETHUSDT?interval=240&environment=live&include_order_block=true')
+            self.assertEqual(result.status_code,200,result.text);chart=result.json()
+            self.assertEqual([dict(bar=b['time'],side=b['signal']) for b in chart['analysis'] if b.get('signal')],[dict(bar=e['bar'],side=e['side']) for e in data['expected']])
+            with patch('thoth.app.candles',return_value=rows),patch('time.time',return_value=now):
+                other=self.client.get('/api/chart/ETHUSDT?interval=60&environment=live')
+            self.assertEqual(other.status_code,200,other.text)
+            self.assertEqual(self.client.get('/api/live/analysis?strategy='+strategy).status_code,200)
+
     def test_closed_4h_second_rejection_settings_and_frozen_chart(self):
         import json
         from thoth.ob_second_rejection import STRATEGY,DURATION

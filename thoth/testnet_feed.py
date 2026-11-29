@@ -1,4 +1,5 @@
 """Reuse causal market replay on testnet prices, with a separate account engine."""
+from .rejection_profiles import STRATEGIES as REJECTION_STRATEGIES
 
 from .database import connect
 from .staged_entry import STAGED_STRATEGIES,ORDER_BLOCK_STRATEGY,HOUR_GATE,TWO_DIRECTION,CLOSED_TWO_DIRECTION,TWO_DIRECTION_STRATEGIES,DELAYED_30M,DELAYED_STRATEGIES,RSI_STRATEGY
@@ -160,7 +161,7 @@ class FeedAdapter:
         if not self.supervisor.client:raise ValueError('Testnet is not connected')
         cfg=Settings(**{k:v for k,v in self.supervisor.load()['config'].items() if k in Settings.model_fields})
         if cfg.timeframe!=interval:raise ValueError('Strategy timeframe changed during download; waiting for next scan')
-        if cfg.strategy=='ob_4h_second_rejection_close':return self.staged_primary_inputs(symbol,'240')
+        if cfg.strategy in REJECTION_STRATEGIES:return self.staged_primary_inputs(symbol,'240')
         if cfg.strategy in ('order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early'):
             return self.closed_hour_inputs(symbol)
         if cfg.strategy in ('order_block_intrabar','ob_sr_minute_hourly','order_block_sr_intrabar','order_block_sr_1h'):return self.staged_minute_inputs(symbol,cfg.timeframe)

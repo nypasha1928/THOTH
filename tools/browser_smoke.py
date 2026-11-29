@@ -259,6 +259,25 @@ with tempfile.TemporaryDirectory(prefix='thoth-ui-') as d:
    page.locator('#settings button.primary').click();expect(page.locator('#message')).to_contain_text('Settings saved')
    assert writes[-1][1]['stop_dollars']==.7 and writes[-1][1]['coin_pnl_trailing_activation_dollars']==1.5
    page.wait_for_function("() => formDraft.strategy==='ob_4h_second_rejection_close' && !dirty")
+   for strategy,trigger,flag in [('ob_4h_second_rejection_trailing175','1.75','ob_second_rejection175_preset_applied'),('sma50_4h_first_rejection_close','2','sma50_first_rejection_preset_applied')]:
+    symbols_before=page.evaluate('JSON.stringify(formDraft.symbols)')
+    page.select_option('#strategyLogic',strategy)
+    expect(page.locator('#obRetestSettings')).to_be_visible()
+    expect(page.locator('#strategyTf')).to_have_value('240');expect(page.locator('#strategyTf')).to_be_disabled()
+    expect(page.locator('#oppositeAction')).to_have_value('ignore');expect(page.locator('#oppositeAction')).to_be_disabled()
+    expect(page.locator('#coin_pnl_trailing_activation_dollars')).to_have_value(trigger)
+    expect(page.locator('#coin_pnl_trailing_drop_dollars')).to_have_value('0.1')
+    expect(page.locator('#stop_dollars')).to_have_value('0.5');expect(page.locator('#stop_dollars')).to_be_enabled()
+    expect(page.locator('#sma_exit_enabled')).not_to_be_checked();expect(page.locator('#coin_breakeven_enabled')).not_to_be_checked()
+    assert page.evaluate('JSON.stringify(formDraft.symbols)')==symbols_before
+    page.locator('#settings button.primary').click();expect(page.locator('#message')).to_contain_text('Settings saved')
+    assert writes[-1][1]['strategy']==strategy and writes[-1][1][flag]
+    assert writes[-1][1]['coin_pnl_trailing_activation_dollars']==float(trigger) and not writes[-1][1]['pnl_trailing_enabled']
+    page.wait_for_function('(id) => formDraft.strategy===id && !dirty',arg=strategy)
+    page.fill('#coin_pnl_trailing_activation_dollars','1.4')
+    page.locator('#settings button.primary').click();expect(page.locator('#message')).to_contain_text('Settings saved')
+    assert writes[-1][1]['coin_pnl_trailing_activation_dollars']==1.4
+    page.wait_for_function('(id) => formDraft.strategy===id && !dirty',arg=strategy)
    page.select_option('#strategyLogic','price_sma50_30m_close')
    expect(page.locator('#stop_dollars')).to_be_enabled()
    expect(page.locator('#strategyTf')).to_have_value('30');expect(page.locator('#strategyTf')).to_be_disabled()
