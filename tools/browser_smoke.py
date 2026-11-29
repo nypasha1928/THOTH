@@ -235,6 +235,30 @@ with tempfile.TemporaryDirectory(prefix='thoth-ui-') as d:
    assert writes[-1][1]['strategy']=='crypto_ob_strength_daily_sma750_hours'
    assert writes[-1][1]['crypto_ob_daily_preset_applied']
    page.wait_for_function("() => formDraft.strategy==='crypto_ob_strength_daily_sma750_hours' && !dirty")
+   retained_symbols=page.evaluate('JSON.stringify(formDraft.symbols)')
+   page.select_option('#strategyLogic','ob_4h_second_rejection_close')
+   expect(page.locator('#obRetestSettings')).to_be_visible()
+   expect(page.locator('#strategyDescription')).to_contain_text('SECOND separate revisit')
+   expect(page.locator('#strategyTf')).to_have_value('240')
+   expect(page.locator('#strategyTf')).to_be_disabled()
+   expect(page.locator('#oppositeAction')).to_have_value('ignore')
+   expect(page.locator('#oppositeAction')).to_be_disabled()
+   expect(page.locator('#coin_pnl_trailing_activation_dollars')).to_have_value('2.5')
+   expect(page.locator('#coin_pnl_trailing_drop_dollars')).to_have_value('0.1')
+   expect(page.locator('#stop_dollars')).to_be_enabled()
+   expect(page.locator('#coin_pnl_trailing_enabled')).to_be_enabled()
+   expect(page.locator('#sma_exit_enabled')).to_be_disabled()
+   assert page.evaluate('JSON.stringify(formDraft.symbols)')==retained_symbols
+   page.locator('#settings button.primary').click();expect(page.locator('#message')).to_contain_text('Settings saved')
+   assert writes[-1][1]['strategy']=='ob_4h_second_rejection_close'
+   assert writes[-1][1]['ob_second_rejection_preset_applied']
+   assert writes[-1][1]['stop_dollars']==.5 and writes[-1][1]['opposite_action']=='ignore'
+   assert not writes[-1][1]['pnl_trailing_enabled'] and not writes[-1][1]['coin_breakeven_enabled']
+   page.wait_for_function("() => formDraft.strategy==='ob_4h_second_rejection_close' && !dirty")
+   page.fill('#stop_dollars','0.7');page.fill('#coin_pnl_trailing_activation_dollars','1.5')
+   page.locator('#settings button.primary').click();expect(page.locator('#message')).to_contain_text('Settings saved')
+   assert writes[-1][1]['stop_dollars']==.7 and writes[-1][1]['coin_pnl_trailing_activation_dollars']==1.5
+   page.wait_for_function("() => formDraft.strategy==='ob_4h_second_rejection_close' && !dirty")
    page.select_option('#strategyLogic','price_sma50_30m_close')
    expect(page.locator('#stop_dollars')).to_be_enabled()
    expect(page.locator('#strategyTf')).to_have_value('30');expect(page.locator('#strategyTf')).to_be_disabled()
@@ -1339,9 +1363,12 @@ with tempfile.TemporaryDirectory(prefix='thoth-ui-') as d:
    expect(page.locator('#historyStatus')).to_contain_text('1000 candles loaded')
    assert page.evaluate('() => chartLookback')==1000
    page.click('[data-page-link=positions]');expect(page.locator('#page-positions')).to_be_visible();expect(page.locator('#page-chart')).not_to_be_visible()
+   # Keep the server fixture consistent with the local render across polling.
+   payloads['live']['positions']=[dict(symbol='ETHUSDT',side='Long',qty='.02',entry='2400',mark='2400',pnl=0,opened_at=1792299900123)]
    page.evaluate("() => {lv.positions=[{symbol:'ETHUSDT',side:'Long',qty:'.02',entry:'2400',mark:'2400',pnl:0,opened_at:1792299900123}];render();}")
    expect(page.locator('#positions time')).to_have_attribute('datetime','2026-10-18T05:05:00.123Z')
    expect(page.locator('#positions time')).to_contain_text('EDT')
+   payloads['live']['positions']=[]
    page.evaluate('() => {lv.positions=[];render();}')
    page.click('[data-page-link=comparison]');expect(page.locator('#page-comparison')).to_be_visible()
    expect(page.locator('#comparisonCycles')).to_contain_text('11 positions')

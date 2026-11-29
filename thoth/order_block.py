@@ -9,7 +9,7 @@ from copy import deepcopy
 from .indicator_stream import validate
 from .timeframes import interval_seconds
 
-LABELS={'bullish_formed':'Bullish Order Block formed','bearish_formed':'Bearish Order Block formed',
+LABELS={'bullish_second_rejection':'Bullish Order Block · second CLOSED4h rejection','bearish_second_rejection':'Bearish Order Block · second CLOSED4h rejection','bullish_formed':'Bullish Order Block formed','bearish_formed':'Bearish Order Block formed',
         'supply_breakout':'Breakout Above Supply','demand_breakdown':'Breakdown Below Demand'}
 SIDES={'bullish_formed':'Long','bearish_formed':'Short','supply_breakout':'Long','demand_breakdown':'Short'}
 

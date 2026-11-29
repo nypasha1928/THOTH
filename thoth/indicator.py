@@ -52,6 +52,11 @@ def evaluate(rows, cfg, now=None, *, symbol=None):
             raise ValueError('Invalid candle price')
         if not (r['low'] <= min(r['open'],r['close']) <= max(r['open'],r['close']) <= r['high']):
             raise ValueError('Invalid candle range')
+    if cfg.strategy=='ob_4h_second_rejection_close':
+        from .ob_second_rejection import reference
+        symbol=symbol or (cfg.symbols[0] if len(cfg.symbols)==1 else None)
+        if symbol is None:raise ValueError('Order Block retest requires a symbol')
+        return reference(rows,symbol,now)
     if cfg.strategy in ('crypto_ob_strength_1h_close','crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours'):
         from .crypto_ob_strength import StrengthState
         if cfg.strategy in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours'):
