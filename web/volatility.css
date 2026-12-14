@@ -1,0 +1,21 @@
+/* Display-only green meter, matching customer reference d8581c3. */
+.volatility-panel { margin-block: 1rem; }
+.volatility-panel input[type="datetime-local"] { max-width: 100%; }
+.volatility-panel label { display: block; margin-block: .6rem; }
+.volatility-panel input[type="checkbox"] { width: auto; }
+.volatility-reading { min-width: 8rem; }
+.volatility-reading summary { cursor: pointer; }
+.volatility-reading small { display: block; margin-top: .5rem; max-width: 24rem; }
+.volatility-reading summary.volatility-available {
+  width: fit-content; border-radius: .4rem; padding: .2rem .5rem;
+  background: #b9ee79; color: #13200f;
+}
+.volatility-track { display: block; width: 6rem; height: .35rem; margin-top: .3rem; background: #637a51; border-radius: 1rem; overflow: hidden; }
+.volatility-fill { display: block; height: 100%; background: #e0ffb3; }
+.volatility-warning { color: #ebce82; }
+.volatility-notice { padding: .75rem 1rem; }
+#fedVolatilityWindows, #volatilityAlertHistory { padding-inline-start: 1.3rem; }
+@media (max-width: 480px) { .volatility-panel { padding: .75rem; } }
+
+.volatility-panel a { color: #b9ee79; }
+.volatility-panel a:focus-visible, .volatility-reading summary:focus-visible { outline: 2px solid #b9ee79; outline-offset: 3px; }

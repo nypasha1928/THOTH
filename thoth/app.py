@@ -1,5 +1,7 @@
 from .rejection_profiles import STRATEGIES as REJECTION_STRATEGIES, OB_STRATEGIES, SMA_FIRST
 import json
+import asyncio
+from contextlib import suppress
 import os
 from pathlib import Path
 
@@ -7,6 +9,8 @@ from pathlib import Path
 os.umask(0o077)
 from contextlib import asynccontextmanager
 
+from .volatility_display import VolatilityDisplay
+from .fed_calendar import FedCalendar
 from .runner import Runner
 from .auth import guard, PUBLIC_HOST, PASSWORD
 from .connection import Connection
@@ -35,6 +39,14 @@ live_feed = None
 live_connection = Connection(ProductionClient,environment='live')
 
 
+async def sync_display_calendar():
+    # Separate public data task; no trading state or exchange credentials.
+    await asyncio.sleep(1)
+    while True:
+        await asyncio.to_thread(fed_calendar.update)
+        await asyncio.sleep(15)
+
+
 @asynccontextmanager
 async def lifespan(app):
     global live_feed
@@ -54,9 +66,13 @@ async def lifespan(app):
     live_feed.crypto_ob_comparison=crypto_ob_comparison
     live_feed.trend_pullback_observer=trend_pullback
     live_feed.start()
+    calendar_task = asyncio.create_task(sync_display_calendar())
     try:
         yield
     finally:
+        calendar_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await calendar_task
         live_feed.stop()
         live.stop()
         trailing_observation.stop()
@@ -72,6 +88,8 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=['localhost', '127.0.0.1
 # Preserve the existing live.sqlite location and journals on upgrades.
 # THOTH_DB remains a compatibility locator; no simulation database is opened.
 DATA = Path(os.environ.get('THOTH_DB',str(ROOT/'data'/'live.sqlite'))).parent
+volatility_display = VolatilityDisplay()
+fed_calendar = FedCalendar(cache_path=DATA/'public-fed-calendar.json')
 live = ProductionSupervisor(DATA/'live.sqlite',enabled=os.environ.get('THOTH_ENABLE_LIVE')=='1',password_configured=bool(PASSWORD),allow_unverified=os.environ.get('THOTH_ALLOW_UNVERIFIED_LIVE')=='1')
 trailing_observation=TrailingObservation(DATA/'trailing-observation.sqlite',DATA/'live.sqlite')
 late_hour_comparison=LateHourComparison(DATA/'late-hour-comparison.sqlite',DATA/'live.sqlite')
@@ -369,6 +387,25 @@ def runner_status():
 @app.get('/api/watchlist')
 def watchlist():
     return json.loads((ROOT / 'watchlist.json').read_text())
+
+
+@app.get('/api/public/fed-calendar')
+def public_fed_calendar():
+    return dict(fed_calendar.snapshot(), display_only=True)
+
+
+@app.get('/api/public/volatility/{symbol}')
+def public_volatility(symbol: str, release: int | None = None):
+    import re
+    import time
+    if not re.fullmatch(r'[A-Z0-9]{1,30}USDT', symbol):
+        raise HTTPException(422, 'Unsupported market')
+    if release is not None and (release % 300 or abs(release - time.time()) > 366 * 86400):
+        raise HTTPException(422, 'Choose a five-minute release time within one year.')
+    try:
+        return volatility_display.read(symbol, release)
+    except (OSError, ValueError, KeyError, IndexError, TypeError, OverflowError):
+        raise HTTPException(503, 'Public volatility data unavailable; no synthetic fallback.') from None
 
 
 @app.get('/api/quote/{symbol}')
