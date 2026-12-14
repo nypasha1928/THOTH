@@ -87,6 +87,8 @@ try:
         page.locator('#chartVolatility summary').click()
         assert page.locator('#chartVolatility small').is_visible()
         assert 'ATR14' in page.locator('#chartVolatility small').inner_text()
+        assert 'Volatility analysis' in page.locator('#chartVolatility small').inner_text()
+        assert page.locator('#chartVolatility .volatility-details-hint').inner_text()==''
         page.locator('#chartVolatility summary').press('Enter')
         assert not page.locator('#chartVolatility small').is_visible()
         assert page.locator('#fedDecision').inner_text().find('3-1/2 to 3-3/4%')>=0

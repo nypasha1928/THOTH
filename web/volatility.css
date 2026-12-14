@@ -6,7 +6,7 @@
 .volatility-reading { width: 12.5rem; max-width: 100%; }
 td .volatility-reading { width: 9rem; }
 .volatility-reading summary {
-  display: flex; flex-direction: column; align-items: center; cursor: pointer;
+  position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer;
   list-style: none; padding: .5rem; border: 1px solid #536a45; border-radius: .8rem;
   background: #142019; color: #b9ee79;
 }
@@ -26,8 +26,8 @@ td .volatility-reading { width: 9rem; }
 .gauge-readout { fill: #283a27; }
 .gauge-value { fill: #d3fba6; font: 700 10px ui-monospace, monospace; }
 .gauge-labels { fill: #c4d7ba; font: 9px system-ui, sans-serif; }
-.volatility-label { margin-top: .3rem; font-weight: 600; }
-.volatility-details-hint { color: #b6c7ad; font-size: .75rem; margin-top: .2rem; }
+.volatility-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.volatility-details-hint { position: absolute; top: .15rem; right: .35rem; color: #d3fba6; font-size: 1rem; }
 .volatility-reading[open] .volatility-details-hint::after { content: ' ▴'; }
 .volatility-reading:not([open]) .volatility-details-hint::after { content: ' ▾'; }
 .volatility-gauge[data-status="unavailable"], .volatility-gauge[data-status="checking"] { opacity: .4; }

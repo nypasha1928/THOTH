@@ -76,7 +76,7 @@ function dial(status) {
         needle.setAttribute('x2', 80+45*Math.cos(radians));
         needle.setAttribute('y2', 74-45*Math.sin(radians));
     } else needle.setAttribute('visibility', 'hidden');
-    gauge.querySelector('.gauge-value').textContent = level ? status.toUpperCase() : '—';
+    gauge.querySelector('.gauge-value').textContent = level ? status.toUpperCase() : status === 'checking' ? '…' : 'N/A';
     return gauge;
 }
 
@@ -89,6 +89,7 @@ function volatilityReadout(symbol, scope = 'chart') {
     details.firstChild.append(dial('checking'));
     const label = document.createElement('span'); label.className = 'volatility-label'; label.textContent = 'Checking…';
     details.firstChild.append(label);
+    details.firstChild.setAttribute('aria-label', symbol + ': checking volatility. Toggle analysis');
     details.lastChild.textContent = 'Waiting for completed five-minute public candles.';
     details.open = volatilityExpanded.has(key);
     details.addEventListener('toggle', () => {
@@ -108,14 +109,14 @@ function paintVolatility(element) {
     const label = document.createElement('span');
     label.className = 'volatility-label';
     label.textContent = available ? status[0].toUpperCase()+status.slice(1)+' volatility' : 'Unavailable';
-    const hint = document.createElement('span');hint.className = 'volatility-details-hint';hint.textContent = 'Details';
+    const hint = document.createElement('span');hint.className = 'volatility-details-hint';hint.textContent = '';hint.setAttribute('aria-hidden', 'true');
     summary.replaceChildren(dial(status),label,hint);
-    summary.setAttribute('aria-label', element.dataset.volatilitySymbol + ': ' + label.textContent + '. Toggle details');
+    summary.setAttribute('aria-label', element.dataset.volatilitySymbol + ': ' + label.textContent + '. Toggle analysis');
     summary.classList.toggle('volatility-available', available);
     let explanation = available ? `ATR14 ${record.atr_pct.toFixed(3)}% · 5-minute candles` : 'Current public candle data unavailable.';
     if (available) explanation += ' · Low ≤0.75×, high ≥1.5× the preceding-day median ATR%. Category only; no direction or profit prediction.';
     if (record.as_of) explanation += ' · Updated ' + newYorkReleaseTime.format(record.as_of * 1000) + ' NY';
-    element.lastChild.textContent = explanation;
+    element.lastChild.textContent = 'Volatility analysis · ' + explanation + ' · Public Bybit data; display only. Trading settings and orders are unchanged.';
 }
 
 function repaintVolatility() {
@@ -146,7 +147,7 @@ async function drainVolatilityQueue() {
 function volatilityChartPanel() {
     const panel = document.createElement('section');
     panel.className = 'card volatility-panel';
-    panel.innerHTML = `<h2>Market volatility</h2><p class="hint">Public Bybit candles · display only. This meter never changes trading settings, entries, exits or stops.</p><div id="chartVolatility"></div>
+    panel.innerHTML = `<h2>Market volatility</h2><div id="chartVolatility"></div>
       <h3>Fed rate decision</h3>
       <p id="fedCalendarStatus" class="note">Checking the official Fed calendar…</p>
       <p id="fedDecision" class="note"></p>
