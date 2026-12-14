@@ -1,21 +1,39 @@
-/* Display-only green meter, matching customer reference d8581c3. */
+/* One light-green instrument dial for Chart and Positions; display only. */
 .volatility-panel { margin-block: 1rem; }
 .volatility-panel input[type="datetime-local"] { max-width: 100%; }
 .volatility-panel label { display: block; margin-block: .6rem; }
 .volatility-panel input[type="checkbox"] { width: auto; }
-.volatility-reading { min-width: 8rem; }
-.volatility-reading summary { cursor: pointer; }
-.volatility-reading small { display: block; margin-top: .5rem; max-width: 24rem; }
-.volatility-reading summary.volatility-available {
-  width: fit-content; border-radius: .4rem; padding: .2rem .5rem;
-  background: #b9ee79; color: #13200f;
+.volatility-reading { width: 12.5rem; max-width: 100%; }
+td .volatility-reading { width: 9rem; }
+.volatility-reading summary {
+  display: flex; flex-direction: column; align-items: center; cursor: pointer;
+  list-style: none; padding: .5rem; border: 1px solid #536a45; border-radius: .8rem;
+  background: #142019; color: #b9ee79;
 }
-.volatility-track { display: block; width: 6rem; height: .35rem; margin-top: .3rem; background: #637a51; border-radius: 1rem; overflow: hidden; }
-.volatility-fill { display: block; height: 100%; background: #e0ffb3; }
+.volatility-reading summary::-webkit-details-marker { display: none; }
+.volatility-reading summary::marker { content: ''; }
+.volatility-reading small { display: block; margin-top: .6rem; line-height: 1.6; overflow-wrap: anywhere; }
+.volatility-gauge { display: block; width: 100%; }
+.volatility-gauge svg { display: block; width: 100%; height: auto; }
+.gauge-rim { fill: none; stroke: #344333; stroke-width: 13; }
+.gauge-band { fill: none; stroke-width: 9; }
+.gauge-low { stroke: #719f52; }
+.gauge-normal { stroke: #a4d970; }
+.gauge-high { stroke: #d3fba6; }
+.gauge-ticks { stroke: #dcf4c7; stroke-width: 1.4; }
+.gauge-needle { stroke: #e0ffb3; stroke-width: 3; stroke-linecap: round; }
+.gauge-hub { fill: #b9ee79; stroke: #142019; stroke-width: 2; }
+.gauge-readout { fill: #283a27; }
+.gauge-value { fill: #d3fba6; font: 700 10px ui-monospace, monospace; }
+.gauge-labels { fill: #c4d7ba; font: 9px system-ui, sans-serif; }
+.volatility-label { margin-top: .3rem; font-weight: 600; }
+.volatility-details-hint { color: #b6c7ad; font-size: .75rem; margin-top: .2rem; }
+.volatility-reading[open] .volatility-details-hint::after { content: ' ▴'; }
+.volatility-reading:not([open]) .volatility-details-hint::after { content: ' ▾'; }
+.volatility-gauge[data-status="unavailable"], .volatility-gauge[data-status="checking"] { opacity: .4; }
 .volatility-warning { color: #ebce82; }
 .volatility-notice { padding: .75rem 1rem; }
 #fedVolatilityWindows, #volatilityAlertHistory { padding-inline-start: 1.3rem; }
 @media (max-width: 480px) { .volatility-panel { padding: .75rem; } }
-
 .volatility-panel a { color: #b9ee79; }
 .volatility-panel a:focus-visible, .volatility-reading summary:focus-visible { outline: 2px solid #b9ee79; outline-offset: 3px; }

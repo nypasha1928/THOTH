@@ -28,24 +28,72 @@ function saveVolatilityPreferences() {
 
 function positionVolatilityCell(position) {
     const cell = document.createElement('td');
-    cell.append(volatilityReadout(position.symbol));
+    cell.append(volatilityReadout(position.symbol, 'positions'));
     cell.onclick = event => event.stopPropagation();
     return cell;
 }
 
-function volatilityReadout(symbol) {
+const volatilityExpanded = new Set();
+
+function dial(status) {
+    const level = {low: 1, normal: 2, high: 3}[status];
+    const gauge = document.createElement('span');
+    gauge.className = 'volatility-gauge';
+    gauge.dataset.status = status;
+    gauge.setAttribute('role', level ? 'meter' : 'img');
+    gauge.setAttribute('aria-label', 'Volatility category');
+    if (level) {
+        gauge.setAttribute('aria-valuemin', '1');
+        gauge.setAttribute('aria-valuemax', '3');
+        gauge.setAttribute('aria-valuenow', String(level));
+        gauge.setAttribute('aria-valuetext', status);
+    }
+    gauge.innerHTML = `<svg viewBox="0 0 160 112" aria-hidden="true" focusable="false">
+      <path class="gauge-rim" d="M16 74 A64 64 0 0 1 144 74"/>
+      <path class="gauge-band gauge-low" d="M20 74 A60 60 0 0 1 50 22.04"/>
+      <path class="gauge-band gauge-normal" d="M50 22.04 A60 60 0 0 1 110 22.04"/>
+      <path class="gauge-band gauge-high" d="M110 22.04 A60 60 0 0 1 140 74"/>
+      <g class="gauge-ticks"></g>
+      <line class="gauge-needle" x1="80" y1="74" x2="80" y2="28"/>
+      <circle class="gauge-hub" cx="80" cy="74" r="5"/>
+      <rect class="gauge-readout" x="53" y="81" width="54" height="16" rx="4"/>
+      <text class="gauge-value" x="80" y="92" text-anchor="middle"></text>
+      <g class="gauge-labels"><text x="19" y="108" text-anchor="middle">Low</text>
+      <text x="80" y="108" text-anchor="middle">Normal</text>
+      <text x="141" y="108" text-anchor="middle">High</text></g>
+      </svg>`;
+    const ticks = gauge.querySelector('.gauge-ticks');
+    for (let angle = 0; angle <= 180; angle += 30) {
+        const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        const radians = angle * Math.PI / 180;
+        for (const [key, value] of Object.entries({x1:80+53*Math.cos(radians),y1:74-53*Math.sin(radians),x2:80+58*Math.cos(radians),y2:74-58*Math.sin(radians)})) tick.setAttribute(key, value);
+        ticks.append(tick);
+    }
+    const needle = gauge.querySelector('.gauge-needle');
+    needle.hidden = !level;
+    if (level) {
+        const radians = {low:150,normal:90,high:30}[status] * Math.PI / 180;
+        needle.setAttribute('x2', 80+45*Math.cos(radians));
+        needle.setAttribute('y2', 74-45*Math.sin(radians));
+    } else needle.setAttribute('visibility', 'hidden');
+    gauge.querySelector('.gauge-value').textContent = level ? status.toUpperCase() : '—';
+    return gauge;
+}
+
+function volatilityReadout(symbol, scope = 'chart') {
     const details = document.createElement('details');
+    const key = scope + ':' + symbol;
     details.className = 'volatility-reading';
     details.dataset.volatilitySymbol = symbol;
     details.append(document.createElement('summary'), document.createElement('small'));
-    const track = document.createElement('span');
-    track.className = 'volatility-track';
-    track.setAttribute('role', 'meter');
-    track.setAttribute('aria-valuemin', '0');
-    track.setAttribute('aria-valuemax', '3');
-    track.innerHTML = '<span class="volatility-fill"></span>';
-    details.firstChild.append(track);
-    details.firstChild.textContent = 'Checking…';
+    details.firstChild.append(dial('checking'));
+    const label = document.createElement('span'); label.className = 'volatility-label'; label.textContent = 'Checking…';
+    details.firstChild.append(label);
+    details.lastChild.textContent = 'Waiting for completed five-minute public candles.';
+    details.open = volatilityExpanded.has(key);
+    details.addEventListener('toggle', () => {
+        if (details.open) volatilityExpanded.add(key); else volatilityExpanded.delete(key);
+    });
     queueVolatility(symbol);
     paintVolatility(details);
     return details;
@@ -55,26 +103,17 @@ function paintVolatility(element) {
     const record = volatilityCache.get(element.dataset.volatilitySymbol)?.reading;
     if (!record) return;
     const available = ['low', 'normal', 'high'].includes(record.status) && Number.isFinite(record.atr_pct) && record.as_of > Date.now() / 1000 - 600;
+    const status = available ? record.status : 'unavailable';
     const summary = element.firstChild;
-    summary.textContent = available ? record.status[0].toUpperCase() + record.status.slice(1) : 'Unavailable';
+    const label = document.createElement('span');
+    label.className = 'volatility-label';
+    label.textContent = available ? status[0].toUpperCase()+status.slice(1)+' volatility' : 'Unavailable';
+    const hint = document.createElement('span');hint.className = 'volatility-details-hint';hint.textContent = 'Details';
+    summary.replaceChildren(dial(status),label,hint);
+    summary.setAttribute('aria-label', element.dataset.volatilitySymbol + ': ' + label.textContent + '. Toggle details');
     summary.classList.toggle('volatility-available', available);
-    if (available) {
-        const track = document.createElement('span');
-        const level = {low: 1, normal: 2, high: 3}[record.status];
-        track.className = 'volatility-track';
-        track.setAttribute('role', 'meter');
-        track.setAttribute('aria-label', 'Volatility category');
-        track.setAttribute('aria-valuemin', '0');
-        track.setAttribute('aria-valuemax', '3');
-        track.setAttribute('aria-valuenow', String(level));
-        track.setAttribute('aria-valuetext', record.status);
-        const fill = document.createElement('span');
-        fill.className = 'volatility-fill';
-        fill.style.width = (level / 3 * 100) + '%';
-        track.append(fill); summary.append(track);
-    }
     let explanation = available ? `ATR14 ${record.atr_pct.toFixed(3)}% · 5-minute candles` : 'Current public candle data unavailable.';
-    if (available) explanation += ' · Low ≤0.75×, high ≥1.5× the preceding-day median ATR%.';
+    if (available) explanation += ' · Low ≤0.75×, high ≥1.5× the preceding-day median ATR%. Category only; no direction or profit prediction.';
     if (record.as_of) explanation += ' · Updated ' + newYorkReleaseTime.format(record.as_of * 1000) + ' NY';
     element.lastChild.textContent = explanation;
 }
