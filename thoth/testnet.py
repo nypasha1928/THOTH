@@ -4,6 +4,8 @@ The dashboard must explicitly activate testnet orders; credentials, a password,
 a dedicated account acknowledgement and a server-side feature flag are required.
 After a restart only risk management resumes; new entries need manual activation.
 """
+from .position_controls import dollar_defaults, position_view
+from types import SimpleNamespace
 from .rejection_profiles import STRATEGIES as REJECTION_STRATEGIES, OB_STRATEGIES, SMA_FIRST
 
 from .crypto_ob_sma200 import POLICY as CRYPTO_OB_SMA200_POLICY
@@ -158,6 +160,8 @@ class TestnetSupervisor:
         state.setdefault('equity_trailing',{})
         state.setdefault('equity_cashflows',{})
         state.setdefault('equity_trailing_resume_intent',False)
+        for owner in state['owned'].values():
+            owner.setdefault('coin_trailing_config',dollar_defaults(state['config']))
         return state
 
     def save(self,state=None):
@@ -180,6 +184,7 @@ class TestnetSupervisor:
     def snapshot(self):
         s=self.load()
         return {k:s[k] for k in ('config','management','entries','status','reason','equity','positions','events','last_monitor','closures','feed_health')} | {
+            'positions':[position_view(p,s['owned'].get(p['symbol'],{}),s['config']) for p in s['positions']],
             'pnl_trailing':s['pnl_trailing'],'equity_trailing':s['equity_trailing'],'entry_gates':s.get('entry_gates',{}),'delayed_30m':s.get('delayed_30m',{}),
             'blocked_symbols':s.get('blocked_symbols',{}),'sma_exit_blocks':s.get('sma_exit_blocks',{}),'order_block_exit_blocks':s.get('order_block_exit_blocks',{}),'monitor_error':s.get('monitor_error'),
             'monitor_failures':s.get('monitor_failures',[]),
@@ -281,10 +286,12 @@ class TestnetSupervisor:
                         trailing_diagnostics.event(owner,'breakeven_settings_reset',self.clock())
             coin_keys=('coin_pnl_trailing_enabled','coin_pnl_trailing_activation_dollars','coin_pnl_trailing_drop_dollars')
             if any(self.state['config'].get(key)!=getattr(cfg,key) for key in coin_keys):
-                for owner in self.state['owned'].values():
-                    if not owner.get('coin_pnl_trailing',{}).get('triggered'):
-                        trailing_diagnostics.event(owner,'settings_reset',self.clock(),previous_state=deepcopy(owner.get('coin_pnl_trailing',{})))
-                        owner['coin_pnl_trailing']=new_pnl_trailing()
+                # load() pins current owners before changing defaults. Pending entry
+                # journals from before this feature must settle before a new default.
+                if self.journal and any(not r['payload'].get('reduceOnly') and r['payload']['symbol'] not in self.state['owned']
+                        and r['phase'] not in ('protected','closed','cancelled','rejected') for r in self.journal.records()):
+                    raise ValueError('Reconcile pending entry orders before changing trailing defaults')
+                self.event('Trailing T/P defaults changed for new positions only; existing position settings and peaks preserved')
             for period in EQUITY_PERIODS:
                 key=period+'_equity_trailing_enabled'
                 if not self.state['equity_trailing'].get(period,{}).get('triggered') and bool(self.state['config'].get(key))!=getattr(cfg,key):
@@ -515,7 +522,7 @@ class TestnetSupervisor:
             {**record.get('result',{}).get('entry_timing',{}),'fill_price':entry,'fill_confirmed_at':self.clock()})
         self.state['owned'][symbol]=dict(signal_stretch=stretch,link=record['link'],side=record['payload']['side'],qty=str(filled),entry=str(entry),
             stop_dollars=record['stop_dollars'],margin=str(entry*filled/leverage),opened_ms=int(order['createdTime']),
-            close_link=None,close_attempt=0,reason=None,
+            close_link=None,close_attempt=0,reason=None,coin_trailing_config=dict((record.get('instrument') or {}).get('thoth_coin_trailing') or dollar_defaults(self.state['config'])),
             entry_sources=record.get('instrument',{}).get('thoth_entry_sources',[]),ob_second_rejection=record.get('instrument',{}).get('thoth_ob_second_rejection'),sma50_rejection=record.get('instrument',{}).get('thoth_sma50_rejection'),crypto_ob_strength=record.get('instrument',{}).get('thoth_crypto_ob_strength'),price_sma_cross=record.get('instrument',{}).get('thoth_price_sma_cross'),sr_unfiltered=record.get('instrument',{}).get('thoth_sr_unfiltered'),trend_pullback=record.get('instrument',{}).get('thoth_trend_pullback'),trend_breakout=record.get('instrument',{}).get('thoth_trend_breakout'),major_pullback_intrabar=record.get('instrument',{}).get('thoth_major_pullback_intrabar'),
             strategy=record.get('instrument',{}).get('thoth_strategy',self.state['config']['strategy']),
             entry_timeframe=record.get('instrument',{}).get('thoth_entry_timeframe',self.state['config']['timeframe']),
@@ -814,10 +821,11 @@ class TestnetSupervisor:
             owner=self.state['owned'][symbol]
             if owner.get('close_link') or owner.get('signal_exit'):continue
             before=owner.get('coin_pnl_trailing',new_pnl_trailing())
-            updated=advance_pnl_trailing(before,p['unrealisedPnl'],True,cfg.coin_pnl_trailing_enabled,
-                cfg.coin_pnl_trailing_activation_dollars,cfg.coin_pnl_trailing_drop_dollars,self.clock())
+            individual=owner.get('coin_trailing_config') or dollar_defaults(cfg.model_dump())
+            updated=advance_pnl_trailing(before,p['unrealisedPnl'],True,individual['enabled'],
+                individual['activation'],individual['drop'],self.clock())
             owner['coin_pnl_trailing']=updated
-            trailing_diagnostics.sample(owner,before,updated,p,cfg,self.clock())
+            trailing_diagnostics.sample(owner,before,updated,p,SimpleNamespace(coin_pnl_trailing_enabled=individual['enabled'],coin_pnl_trailing_activation_dollars=individual['activation'],coin_pnl_trailing_drop_dollars=individual['drop']),self.clock())
             if updated['active'] and not before['active']:self.event(symbol+': per-coin P&L trailing activated')
             if updated['triggered']:
                 # Durable symbol-only close obligation; retries use the normal close reconciler.
@@ -1087,6 +1095,61 @@ class TestnetSupervisor:
             self._reversals(cfg)
             self._drain(cfg)
             self.save()
+
+    def _position_action(self,symbol,identity):
+        if not self.client or not self.state['management']:
+            raise ValueError('Recover account management before editing or closing a position')
+        owner=self.state['owned'].get(symbol)
+        if not owner or owner['link']!=identity:
+            raise ValueError('Position changed or is no longer managed; refresh before retrying')
+        p=self.positions().get(symbol)
+        if not p or p['side']!=owner['side'] or p.get('positionIdx')!=0 or dec(p['size'])>dec(owner['qty']) or dec(p['avgPrice'])!=dec(owner['entry']):
+            raise ValueError('Position ownership changed; refresh and reconcile the exchange position')
+        return owner,p
+
+    def close_position(self,symbol,identity):
+        with self.lock:
+            self.state=self.load()
+            owner,p=self._position_action(symbol,identity)
+            owner['signal_exit']='Manual close position'
+            for key in ('pending_signals','reversals','delayed_30m'):
+                self.state.get(key,{}).pop(symbol,None)
+            self.save()  # Durable obligation before the exchange request; never close another symbol.
+            self._close(symbol,p,'Manual close position')
+            self.save()
+        return self.snapshot()
+
+    def edit_position_trailing(self,symbol,edit):
+        with self.lock:
+            self.state=self.load()
+            owner,p=self._position_action(symbol,edit.position_id)
+            if edit.revision!=owner.get('trailing_revision',0):
+                raise ValueError('Trailing settings changed; refresh and review again')
+            if owner.get('close_link') or owner.get('signal_exit') or owner.get('coin_pnl_trailing',{}).get('triggered') or self.state.get('flatten_reason') or self.state.get('schedule_exit',{}).get('active'):
+                raise ValueError('A position close is pending; trailing edits cannot cancel an exit')
+            previous=owner.get('trailing',{})
+            if previous.get('pending_stop'):
+                raise ValueError('Wait for the pending exchange stop to be verified before editing')
+            record=self.journal.get(owner['link'])
+            if record['phase']!='protected':raise ValueError('Verify position protection before editing trailing')
+            hard=stop_price('Long' if owner['side']=='Buy' else 'Short',p['avgPrice'],p['size'],owner['stop_dollars'],record['instrument']['priceFilter']['tickSize'])
+            retained=previous.get('stop') or hard
+            if dec(p.get('stopLoss','0'))!=dec(retained):
+                raise ValueError('Exchange stop differs from the verified stop; reconcile before editing')
+            config=dict(trailing_enabled=edit.method=='percentage',trailing_activation_pct=edit.activation_pct,
+                trailing_distance_pct=edit.distance_pct,trailing_activation_basis=edit.activation_basis,trailing_distance_basis=edit.distance_basis)
+            replacement=new_trailing(config,owner['entry'],owner['qty'],owner['margin'],owner['side'])
+            # Even Off/dollar mode retains the last verified price stop. Never send a
+            # stop removal or loosen a tightened exchange stop during a method change.
+            replacement['stop']=str(retained)
+            owner['trailing']=replacement
+            owner['coin_trailing_config']=dict(enabled=edit.method=='dollars',activation=edit.activation_dollars,drop=edit.drop_dollars)
+            owner['coin_pnl_trailing']=new_pnl_trailing()
+            owner['trailing_revision']=owner.get('trailing_revision',0)+1
+            trailing_diagnostics.event(owner,'position_trailing_edit',self.clock(),method=edit.method,retained_stop=str(retained))
+            self.event(symbol+': Trailing T/P updated for this position only; verified exchange stop retained')
+            self.save()
+        return self.snapshot()
 
     def close_all(self):
         with self.lock:
@@ -1614,7 +1677,7 @@ class TestnetSupervisor:
             if not entry_sources and cfg.strategy=='price_sma50_30m_close':entry_sources=['price_sma:50']
             if not entry_sources and cfg.strategy in ('sma_cross','sma_7_50'):
                 entry_sources=['sma:7_200' if cfg.strategy=='sma_cross' else 'sma:7_50']
-            metadata={**instrument,'thoth_entry_sources':entry_sources,'thoth_take_profit':{'enabled':cfg.take_profit_enabled,'dollars':cfg.take_profit_dollars},'thoth_strategy':cfg.strategy,'thoth_entry_timeframe':'1' if cfg.strategy in (HOUR_GATE,*TWO_DIRECTION_STRATEGIES,'ob_sr_minute_hourly') else (context or {}).get('primary_timeframe',cfg.timeframe),'thoth_exit_timeframe':'1' if cfg.strategy in (HOUR_GATE,*TWO_DIRECTION_STRATEGIES,'ob_sr_minute_hourly','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit') else 'none' if cfg.strategy in ('ob_4h_second_rejection_close','ob_4h_second_rejection_trailing175','sma50_4h_first_rejection_close','major_pullback_30m_intrabar','trend_major_pullback_30m_close','trend_major_breakout_30m_close','sma_7_50_intrabar','sr_volume_intrabar','sr_4h_daily_unfiltered','volume_delta_intrabar','volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit','order_block_intrabar','order_block_sr_intrabar','order_block_sr_1h','order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early',*STAGED_STRATEGIES) else '1' if cfg.strategy in HOURLY_MINUTE_STRATEGIES else cfg.timeframe,'thoth_trailing':{key:getattr(cfg,key) for key in TRAILING_FIELDS}}
+            metadata={**instrument,'thoth_entry_sources':entry_sources,'thoth_take_profit':{'enabled':cfg.take_profit_enabled,'dollars':cfg.take_profit_dollars},'thoth_strategy':cfg.strategy,'thoth_entry_timeframe':'1' if cfg.strategy in (HOUR_GATE,*TWO_DIRECTION_STRATEGIES,'ob_sr_minute_hourly') else (context or {}).get('primary_timeframe',cfg.timeframe),'thoth_exit_timeframe':'1' if cfg.strategy in (HOUR_GATE,*TWO_DIRECTION_STRATEGIES,'ob_sr_minute_hourly','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit') else 'none' if cfg.strategy in ('ob_4h_second_rejection_close','ob_4h_second_rejection_trailing175','sma50_4h_first_rejection_close','major_pullback_30m_intrabar','trend_major_pullback_30m_close','trend_major_breakout_30m_close','sma_7_50_intrabar','sr_volume_intrabar','sr_4h_daily_unfiltered','volume_delta_intrabar','volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit','order_block_intrabar','order_block_sr_intrabar','order_block_sr_1h','order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early',*STAGED_STRATEGIES) else '1' if cfg.strategy in HOURLY_MINUTE_STRATEGIES else cfg.timeframe,'thoth_coin_trailing':dollar_defaults(cfg.model_dump()),'thoth_trailing':{key:getattr(cfg,key) for key in TRAILING_FIELDS}}
             if cfg.strategy in DELAYED_STRATEGIES:metadata['thoth_delayed_30m']=(context or {})['delayed_30m']
             if cfg.strategy=='major_pullback_30m_intrabar':metadata['thoth_major_pullback_intrabar']={**context['major_pullback_intrabar'],'submission_quote_check':pullback_check}
             if cfg.strategy=='trend_major_breakout_30m_close':metadata['thoth_trend_breakout']={**context['trend_breakout'],'submission_quote_check':pullback_check}

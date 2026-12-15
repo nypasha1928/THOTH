@@ -1,0 +1,139 @@
+(() => {
+'use strict';
+const moneyValue = n => Number(n).toLocaleString('en-US',{maximumFractionDigits:4});
+let updateDefaults=null;
+const option = (value,text) => {const node=document.createElement('option');node.value=value;node.textContent=text;return node;};
+function modeOf(price,dollar) {return price&&dollar?'legacy':price?'percentage':dollar?'dollars':'off';}
+function defaults() {
+    const group=document.createElement('fieldset');group.id='unifiedTrailing';
+    const title=document.createElement('legend');title.textContent='Trailing T/P · defaults for new positions';group.append(title);
+    const label=document.createElement('label');label.textContent='Method';
+    const select=document.createElement('select');select.id='trailingMethod';
+    for (const [v,t] of [['off','Off'],['percentage','Percentage'],['dollars','Dollar amount (USDT)']])select.append(option(v,t));
+    const existing=modeOf($('trailing_enabled').checked,$('coin_pnl_trailing_enabled').checked);
+    if (existing==='legacy') select.append(option('legacy','Both · existing configuration (preserved)'));
+    select.value=existing;label.append(select);group.append(label);
+    const percentage=document.createElement('div');percentage.id='percentageTrailingFields';
+    for (const id of ['trailing_activation_pct','trailing_distance_pct','trailingActivationBasis','trailingBasis'])percentage.append($(id).closest('label'));
+    percentage.append($('trailingDescription'));
+    group.append(percentage);
+    const dollars=document.createElement('div');dollars.id='dollarTrailingFields';
+    for (const id of ['coin_pnl_trailing_activation_dollars','coin_pnl_trailing_drop_dollars']) dollars.append($(id).closest('label'));
+    group.append(dollars);
+    $('trailing_enabled').closest('label').hidden=true;
+    $('coin_pnl_trailing_enabled').closest('fieldset').hidden=true;
+    const note=document.createElement('p');note.className='note';note.textContent='Defaults apply to new positions only. Existing positions retain their own method, values and peaks. Use Edit in Positions to review a change for one position. Percentage trailing tightens a Bybit stop; dollar trailing is server-monitored. Fixed T/P and combined account trailing stay separate. Fees and slippage can reduce realized profit.';group.append(note);
+    $('fields').prepend(group);
+    const display=()=>{
+        const mode=select.value;
+        percentage.hidden=!['percentage','legacy'].includes(mode);dollars.hidden=!['dollars','legacy'].includes(mode);
+        $('trailingDescription').hidden=percentage.hidden;
+        for (const id of ['trailing_activation_pct','trailing_distance_pct','trailingActivationBasis','trailingBasis'])$(id).closest('label').hidden=percentage.hidden;
+    };
+    select.onchange=()=>{
+        if (select.value!=='legacy') {$('trailing_enabled').checked=select.value==='percentage';$('coin_pnl_trailing_enabled').checked=select.value==='dollars';}
+        dirty=true;renderTrailingDescription();display();
+    };
+    group.addEventListener('input',()=>{renderTrailingDescription();display();});
+    updateDefaults=()=>{
+        const mode=modeOf($('trailing_enabled').checked,$('coin_pnl_trailing_enabled').checked);
+        if(mode==='legacy'&&!select.querySelector('[value=legacy]'))select.append(option('legacy','Both · existing configuration (preserved)'));
+        select.value=mode;display();
+    };
+    display();
+}
+const originalRenderSettings=renderSettings;
+renderSettings=function(...args){
+    // These two controls originate outside dynamic fields; retain their nodes
+    // before the original form renderer replaces its generated fields.
+    for(const id of ['trailingActivationBasis','trailingBasis'])if($(id)?.closest('#unifiedTrailing'))$('settingsGroup').append($(id).closest('label'));
+    if($('trailingDescription')?.closest('#unifiedTrailing'))$('settingsGroup').append($('trailingDescription'));
+    originalRenderSettings(...args);defaults();
+};
+$('settings').addEventListener('input',event=>{if(event.target.id!=='trailingMethod')updateDefaults?.();});
+
+const dialog=document.createElement('dialog');dialog.id='positionActionDialog';
+dialog.innerHTML=`<h2 id="positionActionTitle"></h2><p id="positionActionIntro"></p>
+<fieldset id="positionTrailingFields"><label>Method<select id="positionMethod"><option value="off">Off</option><option value="percentage">Percentage</option><option value="dollars">Dollar amount (USDT)</option></select></label>
+<div data-method="percentage"><label>Activation (%)<input id="positionActivationPct" type="number" min="0" max="10000" step="0.01"></label>
+<label>Activation basis<select id="positionActivationBasis"><option value="price">Price move (%)</option><option value="margin">Initial-margin P&amp;L (%)</option></select></label>
+<label>Pullback distance (%)<input id="positionDistancePct" type="number" min="0.001" max="99.999" step="0.001"></label>
+<label>Distance basis<select id="positionDistanceBasis"><option value="price">Best price (%)</option><option value="margin">Initial margin (%)</option></select></label></div>
+<div data-method="dollars"><label>Activate at profit (USDT)<input id="positionActivationDollars" type="number" min="0.001" max="1000000" step="0.001"></label>
+<label>Drop from peak profit (USDT)<input id="positionDropDollars" type="number" min="0.001" max="1000000" step="0.001"></label></div></fieldset>
+<p id="positionActionReview" class="note"></p><p id="positionActionError" role="status"></p>
+<button id="positionActionSubmit" type="button" class="primary">Review change</button> <button id="positionActionCancel" type="button">Cancel</button>`;
+document.body.append(dialog);
+let action=null;
+function showFields() {
+    for(const panel of dialog.querySelectorAll('[data-method]'))panel.hidden=panel.dataset.method!==$('positionMethod').value;
+}
+$('positionMethod').onchange=()=>{showFields();$('positionActionReview').textContent='';$('positionActionSubmit').textContent='Review change';if(action)action.reviewed=null;};
+dialog.addEventListener('input',()=>{if(action){action.reviewed=null;$('positionActionSubmit').textContent='Review change';$('positionActionReview').textContent='';}});
+$('positionActionCancel').onclick=()=>dialog.close();
+function openAction(p,type) {
+    action={position:p,type,reviewed:null};$('positionActionError').textContent='';$('positionActionReview').textContent='';
+    $('positionActionTitle').textContent=(type==='close'?'Close position · ':'Trailing T/P · ')+p.symbol;
+    $('positionActionIntro').textContent=type==='close'?`Close only this ${p.side} ${p.symbol} position with a reduce-only market order. Other positions are not selected. New-entry permissions remain unchanged.`:'Change this position only. A new trailing cycle starts; its existing verified Bybit stop is retained, even when selecting Off. Defaults and other positions stay unchanged.';
+    $('positionTrailingFields').hidden=type==='close';$('positionActionSubmit').textContent=type==='close'?'Close this position':'Review change';
+    if(type==='trailing') {
+        $('positionMethod').querySelector('[value=legacy]')?.remove();
+        const price=p.trailing||{},dollar=p.dollar_trailing||{};
+        const method=modeOf(price.enabled,dollar.enabled);
+        if(method==='legacy')$('positionMethod').append(option('legacy','Both active · select a method to change'));
+        $('positionMethod').value=method;
+        for(const [id,value] of Object.entries({positionActivationPct:price.activation_pct??10,positionDistancePct:price.distance_pct??1,positionActivationBasis:price.activation_basis??'price',positionDistanceBasis:price.distance_basis??'price',positionActivationDollars:dollar.activation??2,positionDropDollars:dollar.drop??.1}))$(id).value=value;
+        showFields();
+    }
+    dialog.showModal();
+}
+function editPayload(p) {
+    const method=$('positionMethod').value;
+    if(method==='legacy')throw Error('Choose Percentage, Dollar amount or Off before reviewing.');
+    const payload={position_id:p.position_id,revision:p.trailing_revision??0,method};
+    const fields=method==='percentage'?{activation_pct:'positionActivationPct',distance_pct:'positionDistancePct'}:method==='dollars'?{activation_dollars:'positionActivationDollars',drop_dollars:'positionDropDollars'}:{};
+    for(const [key,id] of Object.entries(fields)) {
+        const input=$(id);
+        if(!input.checkValidity()||input.value==='')throw Error('Enter valid activation and pullback values.');
+        payload[key]=Number(input.value);
+    }
+    if(method==='percentage'){payload.activation_basis=$('positionActivationBasis').value;payload.distance_basis=$('positionDistanceBasis').value;}
+    return payload;
+}
+
+$('positionActionSubmit').onclick=async()=>{
+    const button=$('positionActionSubmit');
+    try {
+        if(!action)return;
+        const {position:p,type}=action;
+        if(type==='trailing'&&!action.reviewed) {
+            action.reviewed=editPayload(p);const v=action.reviewed;
+            const summary=v.method==='off'?'Trailing off':v.method==='dollars'?`Dollar trailing: activate at +${v.activation_dollars} USDT, pullback ${v.drop_dollars} USDT`:`Percentage trailing: activate ${v.activation_pct}% (${v.activation_basis==='price'?'price move':'initial-margin P&L'}), pullback ${v.distance_pct}% (${v.distance_basis==='price'?'best price':'initial margin'})`;
+            $('positionActionReview').textContent=p.symbol+' · '+summary+'. Existing exchange stop retained. Reset this position’s trailing cycle only.';
+            button.textContent='Apply to this position';return;
+        }
+        button.disabled=true;$('positionActionError').textContent='Submitting; exchange confirmation may follow in Activity…';
+        const response=await api('live/positions/'+encodeURIComponent(p.symbol)+(type==='close'?'/close':'/trailing'),type==='close'?'POST':'PUT',type==='close'?{position_id:p.position_id}:action.reviewed);
+        updateAccount(response);render();dialog.close();
+        $('positionNote').textContent=type==='close'?p.symbol+': close requested. Watch Activity for confirmed settlement.':p.symbol+': Trailing T/P updated; existing exchange stop retained.';
+    }catch(error){$('positionActionError').textContent=error.message;}finally{button.disabled=false;}
+};
+function enhanceRow(row,p) {
+    const price=p.trailing||{},dollar=p.dollar_trailing||{},state=p.coin_pnl_trailing||{};
+    const cell=row.children[7];cell.replaceChildren();
+    const method=modeOf(price.enabled,dollar.enabled);
+    const label=document.createElement('strong');label.textContent=({legacy:'Both · retained existing setup',percentage:'Percentage',dollars:'Dollar amount',off:'Off'})[method];cell.append(label);
+    const add=text=>{const line=document.createElement('div');line.textContent=text;cell.append(line);};
+    if(price.enabled)add(`Activate ${moneyValue(price.activation_pct)}% (${price.activation_basis==='price'?'price':'margin'}); pullback ${moneyValue(price.distance_pct)}% (${price.distance_basis==='price'?'price':'margin'}) · ${price.active?'active':'waiting'}`);
+    if(dollar.enabled)add(`Activate +${moneyValue(dollar.activation)} USDT; drop ${moneyValue(dollar.drop)} USDT · ${state.triggered?'closing':state.active?'active':'waiting'}`);
+    if(!price.enabled&&price.stop)add('Existing exchange stop retained at '+marketPrice(price.stop));
+    if(p.coin_breakeven?.active)add('Breakeven floor '+moneyValue(p.coin_breakeven.action)+' USDT');
+    const edit=document.createElement('button');edit.type='button';edit.textContent='Edit';edit.disabled=!p.position_id||p.close_pending||!lv.management;
+    edit.onclick=event=>{event.stopPropagation();openAction(p,'trailing');};cell.append(edit);cell.onclick=event=>event.stopPropagation();
+    row.children[8].remove();
+    const actions=document.createElement('td'),close=document.createElement('button');close.type='button';close.className='red';close.textContent=p.close_pending?'Closing…':'Close position';close.disabled=!p.position_id||p.close_pending||!lv.management;
+    close.onclick=event=>{event.stopPropagation();openAction(p,'close');};actions.append(close);actions.onclick=event=>event.stopPropagation();row.append(actions);
+}
+const header=$('positions').closest('table').querySelector('thead tr');header.children[6].textContent='Fixed T/P';header.children[7].textContent='Trailing T/P';header.children[8].remove();const actions=document.createElement('th');actions.textContent='Actions';header.append(actions);
+window.THOTHPositionControls={enhanceRow};
+})();

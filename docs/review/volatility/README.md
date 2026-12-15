@@ -26,7 +26,7 @@ Account totals (LIVE USDT equity, open LIVE P&L, daily loss limit) now follow th
 
 ## Display-only boundary
 
-No strategy, supervisor, runner, execution, stop, sizing or trading-settings model was changed. The new API endpoints are GET-only and inherit the original authentication/security middleware. No order or settings mutation API is called by the new JavaScript. Chart symbol and manual release selection are view choices. All trading enablement remains governed by the original server flag, credentials, activation and protections. No production server connection, deployment or restart was performed.
+The volatility subsystem does not change strategies, orders, stops, sizing or trading settings. The later [position-control update](../position-controls/README.md) separately adds reviewed position actions and changes dollar-trailing defaults to apply to new positions only. The new API endpoints are GET-only and inherit the original authentication/security middleware. No order or settings mutation API is called by the new JavaScript. Chart symbol and manual release selection are view choices. All trading enablement remains governed by the original server flag, credentials, activation and protections. No production server connection, deployment or restart was performed.
 
 ## Verification
 

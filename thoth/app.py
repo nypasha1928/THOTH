@@ -9,6 +9,7 @@ from pathlib import Path
 os.umask(0o077)
 from contextlib import asynccontextmanager
 
+from .position_controls import PositionIdentity, PositionTrailingEdit
 from .volatility_display import VolatilityDisplay
 from .fed_calendar import FedCalendar
 from .runner import Runner
@@ -360,6 +361,24 @@ def exchange_close_all(request: Request):
     try:return live.close_all()
     except ValueError:raise
     except Exception:raise HTTPException(502,'Close operation unavailable; check Bybit and reconcile positions') from None
+
+
+@app.post('/api/live/positions/{symbol}/close')
+def close_individual_position(symbol: str, action: PositionIdentity):
+    import re
+    if not re.fullmatch(r'[A-Z0-9]{1,30}USDT',symbol):raise HTTPException(422,'Unsupported symbol')
+    try:return live.close_position(symbol,action.position_id)
+    except ValueError:raise
+    except Exception:raise HTTPException(502,'Position close not yet confirmed; management will reconcile any pending request') from None
+
+
+@app.put('/api/live/positions/{symbol}/trailing')
+def edit_individual_trailing(symbol: str, edit: PositionTrailingEdit):
+    import re
+    if not re.fullmatch(r'[A-Z0-9]{1,30}USDT',symbol):raise HTTPException(422,'Unsupported symbol')
+    try:return live.edit_position_trailing(symbol,edit)
+    except ValueError:raise
+    except Exception:raise HTTPException(502,'Position read unavailable; refresh protection and review before retrying') from None
 
 
 @app.post('/api/live/baseline')

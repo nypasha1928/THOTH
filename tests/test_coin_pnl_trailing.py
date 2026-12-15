@@ -104,7 +104,12 @@ class CoinTrailingTests(unittest.TestCase):
         self.enter();self.exchange.prices['BTCUSDT']=101;self.service.monitor()
         self.service.pause();self.service.configure(self.cfg.model_copy(update={'coin_pnl_trailing_drop_dollars':.04}))
         owner=self.service.state['owned']['BTCUSDT']
-        self.assertIn('settings_reset',[e['kind'] for e in owner['trailing_diagnostics']['events']])
+        self.assertNotIn('settings_reset',[e['kind'] for e in owner['trailing_diagnostics']['events']])
+        self.assertEqual(dec(owner['coin_pnl_trailing']['peak']),dec('.5'))
+        from thoth.position_controls import PositionTrailingEdit
+        self.service.edit_position_trailing('BTCUSDT',PositionTrailingEdit(position_id=owner['link'],revision=0,method='dollars',activation_dollars=.5,drop_dollars=.04))
+        owner=self.service.load()['owned']['BTCUSDT']
+        self.assertIn('position_trailing_edit',[e['kind'] for e in owner['trailing_diagnostics']['events']])
         self.service.monitor();self.exchange.prices['BTCUSDT']=100.9
         with patch.object(self.service.journal,'submit',side_effect=RuntimeError('fixture submission failed')):
             with self.assertRaises(RuntimeError):self.service.monitor()
