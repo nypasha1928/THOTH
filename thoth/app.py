@@ -37,6 +37,7 @@ from .trend_pullback import TrendPullbackObservation,ResearchSettings
 
 ROOT = Path(__file__).resolve().parent.parent
 live_feed = None
+retained_feed = None
 live_connection = Connection(ProductionClient,environment='live')
 
 
@@ -50,7 +51,7 @@ async def sync_display_calendar():
 
 @asynccontextmanager
 async def lifespan(app):
-    global live_feed
+    global live_feed,retained_feed
     phone_alerts.start()
     trailing_observation.start()
     late_hour_comparison.start()
@@ -67,6 +68,8 @@ async def lifespan(app):
     live_feed.crypto_ob_comparison=crypto_ob_comparison
     live_feed.trend_pullback_observer=trend_pullback
     live_feed.start()
+    from .retained_management import RetainedManager
+    retained_feed=RetainedManager(live);retained_feed.start()
     calendar_task = asyncio.create_task(sync_display_calendar())
     try:
         yield
@@ -74,6 +77,7 @@ async def lifespan(app):
         calendar_task.cancel()
         with suppress(asyncio.CancelledError):
             await calendar_task
+        retained_feed.stop()
         live_feed.stop()
         live.stop()
         trailing_observation.stop()

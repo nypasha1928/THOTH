@@ -7,7 +7,9 @@ def dollar_defaults(config):
 
 
 def position_view(position, owner, config):
-    return dict(position,position_id=owner.get('link'),trailing_revision=owner.get('trailing_revision',0),
+    return dict(position,strategy=owner.get('strategy'),retained=bool(owner.get('retained_group')),
+                management_strategy=(owner.get('management_config') or {}).get('strategy',owner.get('strategy')),
+                position_id=owner.get('link'),trailing_revision=owner.get('trailing_revision',0),
                 trailing=dict(owner.get('trailing') or position.get('trailing',{})),
                 coin_pnl_trailing=dict(owner.get('coin_pnl_trailing') or position.get('coin_pnl_trailing',{})),
                 dollar_trailing=dict(owner.get('coin_trailing_config') or dollar_defaults(config)),

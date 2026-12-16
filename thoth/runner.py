@@ -127,7 +127,7 @@ class Runner:
         return stored
 
     def analysis(self,symbol,cfg,history,now,*,latest_only=False):
-        strategy=strategy_fingerprint(cfg);duration=interval_seconds(cfg.timeframe)
+        strategy=self.strategy_fingerprint(cfg);duration=interval_seconds(cfg.timeframe)
         for row in history:validate(row)
         with connect(self.history_path) as db:
             checkpoint=db.execute('SELECT source,stamp,payload FROM checkpoints WHERE symbol=? AND interval=? AND strategy=?',(symbol,cfg.timeframe,strategy)).fetchone()
@@ -169,7 +169,7 @@ class Runner:
         duration=interval_seconds(cfg.timeframe)
         if not result or result[-1]['time']!=int(now)//duration*duration-duration:
             raise ValueError('Latest confirmed entry-timeframe levels unavailable')
-        identity=strategy_fingerprint(cfg)
+        identity=self.strategy_fingerprint(cfg)
         with connect(self.history_path) as db:
             saved=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
             tracker=json.loads(saved[0]) if saved else {}
@@ -196,7 +196,7 @@ class Runner:
         return observation
 
     def rsi_preview(self,symbol,cfg,history,now):
-        strategy=strategy_fingerprint(cfg);duration=interval_seconds(cfg.timeframe)
+        strategy=self.strategy_fingerprint(cfg);duration=interval_seconds(cfg.timeframe)
         with connect(self.history_path) as db:
             checkpoint=db.execute('SELECT source,payload FROM checkpoints WHERE symbol=? AND interval=? AND strategy=?',(symbol,cfg.timeframe,strategy)).fetchone()
         if not checkpoint or checkpoint[0]!=self.source_fingerprint:raise ValueError('RSI warm-up checkpoint unavailable')
@@ -208,7 +208,7 @@ class Runner:
     def rsi_observation(self,symbol,cfg,history,now):
         preview=self.rsi_preview(symbol,cfg,history,now)
         if preview['rsi'] is None or (cfg.rsi.calculation_mode=='corrected' and cfg.rsi.ml_signals and not preview['ml_ready']):raise ValueError('RSI/ML history warming up; no entry')
-        identity=strategy_fingerprint(cfg);start=preview['time'];duration=interval_seconds(cfg.timeframe)
+        identity=self.strategy_fingerprint(cfg);start=preview['time'];duration=interval_seconds(cfg.timeframe)
         with connect(self.history_path) as db:
             saved=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
             tracker=json.loads(saved[0]) if saved else {}
@@ -227,7 +227,7 @@ class Runner:
         if not result or result[-1]['time']!=int(now)//duration*duration-duration:
             raise ValueError('Latest confirmed Daily S/R levels unavailable')
         preview=self.rsi_preview(symbol,cfg,history,now)
-        identity=strategy_fingerprint(cfg)
+        identity=self.strategy_fingerprint(cfg)
         with connect(self.history_path) as db:
             saved=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
             tracker=json.loads(saved[0]) if saved else {}
@@ -246,7 +246,7 @@ class Runner:
     def volume_delta_windows_observation(self,symbol,cfg,rows,now,observed_at=None):
         from .volume_delta_windows import window_start,evaluate,context
         observed_at=now if observed_at is None else observed_at
-        start=window_start(now);identity=strategy_fingerprint(cfg);bar=int(now)//3600*3600
+        start=window_start(now);identity=self.strategy_fingerprint(cfg);bar=int(now)//3600*3600
         result=dict(time=observed_at,mark=rows[-1]['close'],signal=None,entry_sources=[],entry_context=None,volume_delta_status='Volume Delta 1h: waiting for :58–:03 / :28–:33')
         if start is None or window_start(observed_at)!=start or not 0<=now-observed_at<=30:return result
         with connect(self.history_path) as db:
@@ -276,7 +276,7 @@ class Runner:
     def volume_delta_midpoint_observation(self,symbol,cfg,rows,now,observed_at=None):
         from .volume_delta_midpoint import evaluate,context,window
         observed_at=now if observed_at is None else observed_at
-        bar=int(now)//3600*3600;identity=strategy_fingerprint(cfg)
+        bar=int(now)//3600*3600;identity=self.strategy_fingerprint(cfg)
         observer=getattr(self,'volume_delta_comparison',None)
         if observer is not None:
             try:
@@ -336,7 +336,7 @@ class Runner:
         result=signal(rows,lower,cfg.timeframe,now,sma_filter=settings.sma_filter,
             bull_type=settings.bull_type,bear_type=settings.bear_type,
             bullish_enabled=settings.bullish,bearish_enabled=settings.bearish)
-        identity=strategy_fingerprint(cfg)
+        identity=self.strategy_fingerprint(cfg)
         cycle=self.confirmation_symbol_cycles.get(symbol,0) if self.confirmation_only else self.scan_cycle
         with connect(self.history_path) as db:
             saved=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
@@ -363,7 +363,7 @@ class Runner:
         if not rows or rows[-1]['time']!=start:raise ValueError('Current '+cfg.timeframe+' Order Block candle unavailable')
         history=self.history(symbol,cfg.timeframe,rows) if history is None else history
         volume=({'passed':True,'reason':'no volume filter'} if minute_gate else entry_volume(history,cfg.timeframe)) if unfiltered else None
-        identity=strategy_fingerprint(cfg)
+        identity=self.strategy_fingerprint(cfg)
         with connect(self.history_path) as db:
             saved=db.execute('SELECT source,stamp,payload FROM order_block_checkpoints WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
             checkpoint=json.loads(saved[2]) if saved and saved[0]==self.source_fingerprint else None
@@ -418,7 +418,7 @@ class Runner:
     def sr_only_permission_observation(self,symbol,cfg,history,result,now):
         duration=interval_seconds(cfg.timeframe);start=int(now)//duration*duration
         if not result or result[-1]['time']!=start-duration:raise ValueError('Latest confirmed S/R levels unavailable')
-        identity=strategy_fingerprint(cfg)
+        identity=self.strategy_fingerprint(cfg)
         with connect(self.history_path) as db:
             saved=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
             tracker=json.loads(saved[0]) if saved else {}
@@ -437,7 +437,7 @@ class Runner:
     def sma_intrabar_observation(self,symbol,cfg,rows,now):
         from .sma_intrabar import observe
         history=self.history(symbol,'240',rows)
-        identity=strategy_fingerprint(cfg)
+        identity=self.strategy_fingerprint(cfg)
         with connect(self.history_path) as db:
             saved=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
             tracker=json.loads(saved[0]) if saved else {}
@@ -459,7 +459,7 @@ class Runner:
         result,count=self.analysis(symbol,source_cfg,history,now,latest_only=True)
         if count<2*cfg.pivot_long+1 or not result or result[-1]['time']!=start-duration:
             raise ValueError('Confirmed source-timeframe Major only S/R history unavailable')
-        identity=strategy_fingerprint(cfg)+(':sr-bounce' if cfg.strategy==HOUR_GATE else ':sr')
+        identity=self.strategy_fingerprint(cfg)+(':sr-bounce' if cfg.strategy==HOUR_GATE else ':sr')
         with connect(self.history_path) as db:
             saved=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
             tracker=json.loads(saved[0]) if saved else {}
@@ -521,7 +521,7 @@ class Runner:
             try:observer.submit(symbol,cfg,history,now)
             except Exception:pass  # Observational failures cannot change entry decisions.
         if not history or history[-1]['time']!=bar:raise ValueError('Current forming hour unavailable')
-        identity=strategy_fingerprint(cfg)+':early-hour'
+        identity=self.strategy_fingerprint(cfg)+':early-hour'
         if not hasattr(self,'early_hour_states'):self.early_hour_states={}
         state=self.early_hour_states.get((symbol,identity))
         if state is None:state=self.early_hour_states[(symbol,identity)]=SourceState(cfg)
@@ -561,7 +561,7 @@ class Runner:
         closed=[r for r in history if r['time']+3600<=now]
         latest=int(now)//3600*3600-3600
         if not closed or closed[-1]['time']!=latest:raise ValueError('Latest CLOSED 1h candle unavailable')
-        identity=strategy_fingerprint(cfg)
+        identity=self.strategy_fingerprint(cfg)
         with connect(self.history_path) as db:
             row=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
             tracker=json.loads(row[0]) if row else {}
@@ -618,7 +618,7 @@ class Runner:
                 if not result or result[-1]['time']!=int(observed)//duration*duration-duration:
                     raise ValueError('Latest confirmed S/R levels unavailable')
                 if not 0<=time.time()-received<=30:raise ValueError('S/R snapshot older than 30 seconds after calculation')
-                identity=strategy_fingerprint(source_cfg)+':native-unfiltered-sr'
+                identity=self.strategy_fingerprint(source_cfg)+':native-unfiltered-sr'
                 with connect(self.history_path) as db:
                     saved=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
                     tracker=json.loads(saved[0]) if saved else {}
@@ -658,7 +658,7 @@ class Runner:
                 result,count=self.analysis(symbol,source_cfg,history,source_now,latest_only=True)
                 if not result or result[-1]['time']!=int(source_now)//duration*duration-duration:
                     raise ValueError('Latest confirmed S/R levels unavailable')
-                identity=strategy_fingerprint(source_cfg)
+                identity=self.strategy_fingerprint(source_cfg)
                 with connect(self.history_path) as db:
                     saved=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
                     tracker=json.loads(saved[0]) if saved else {}
@@ -702,7 +702,7 @@ class Runner:
         closed=[row for row in history if row['time']+60<=now]
         latest=int(now)//60*60-60
         if not closed or closed[-1]['time']!=latest:raise ValueError('Latest CLOSED 1m exit candle unavailable')
-        identity=strategy_fingerprint(cfg)+':closed-minute-exit'
+        identity=self.strategy_fingerprint(cfg)+':closed-minute-exit'
         with connect(self.history_path) as db:
             saved=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
         tracker=json.loads(saved[0]) if saved else {}
@@ -793,7 +793,7 @@ class Runner:
         if rows is None:return result
         from .two_direction_gate import hourly_signal,window_start
         from .late_hour_comparison import SourceState
-        history=self.history(symbol,'60',rows);identity=strategy_fingerprint(cfg)+':two-direction-hour'
+        history=self.history(symbol,'60',rows);identity=self.strategy_fingerprint(cfg)+':two-direction-hour'
         if not hasattr(self,'two_direction_hour_states'):self.two_direction_hour_states={}
         state=self.two_direction_hour_states.get((symbol,identity))
         if state is None:state=self.two_direction_hour_states[(symbol,identity)]=SourceState(cfg)
@@ -881,7 +881,7 @@ class Runner:
                         expected=int(source_now)//interval_seconds(timeframe)*interval_seconds(timeframe)
                         if not rows or rows[-1]['time']!=expected:raise ValueError('Current higher candle unavailable: expected '+str(expected)+', received '+str(rows[-1]['time'] if rows else None))
                 source_cfg=cfg.model_copy(update={'strategy':'sr_hourly_intrabar' if cfg.strategy==ORDER_BLOCK_STRATEGY else DAILY_COMBINED,'timeframe':timeframe})
-                identity=strategy_fingerprint(source_cfg)
+                identity=self.strategy_fingerprint(source_cfg)
                 with connect(self.history_path) as db:
                     saved=db.execute('SELECT payload FROM intrabar_observations WHERE symbol=? AND strategy=?',(symbol,identity)).fetchone()
                 previous=json.loads(saved[0]) if saved else {}
@@ -1139,6 +1139,11 @@ class Runner:
             except Exception as exc:
                 self.health = {'status':'error','message':str(exc)[:240], 'last_cycle':time.time()}
             self.stop_event.wait(max(0,self.interval-(time.monotonic()-started)) if self.confirmation_only else self.interval)
+
+    def strategy_fingerprint(self,cfg):
+        identity=strategy_fingerprint(cfg)
+        session=getattr(self,'management_session',None)
+        return identity+':retained:'+session if session else identity
 
     def start(self):
         if not self.confirmation_only:
