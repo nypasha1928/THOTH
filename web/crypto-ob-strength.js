@@ -1,3 +1,5 @@
+const cryptoVolStrategy='crypto_ob_strength_1h_volatility5m';
+const cryptoVolSymbols=["1000BONKUSDT", "1000PEPEUSDT", "AAVEUSDT", "ADAUSDT", "ARBUSDT", "ARUSDT", "ATOMUSDT", "AVAXUSDT", "BNBUSDT", "BTCUSDT", "CAKEUSDT", "COMPUSDT", "DOGEUSDT", "DOTUSDT", "ENAUSDT", "ETHUSDT", "FILUSDT", "GALAUSDT", "GRTUSDT", "HBARUSDT", "ICPUSDT", "INJUSDT", "JASMYUSDT", "JUPUSDT", "KASUSDT", "LDOUSDT", "LINKUSDT", "LTCUSDT", "MNTUSDT", "NEARUSDT", "OPUSDT", "PAXGUSDT", "POLUSDT", "RENDERUSDT", "SANDUSDT", "SEIUSDT", "SHIB1000USDT", "SOLUSDT", "SUIUSDT", "TAOUSDT", "TRXUSDT", "UNIUSDT", "VETUSDT", "WIFUSDT", "WLDUSDT", "XAUTUSDT", "XLMUSDT", "XMRUSDT", "XRPUSDT", "ZECUSDT"];
 const cryptoAll50Strategy='crypto_ob_strength_1h_all50_closeonly',cryptoAll50List='crypto_ob_all50_candidates';
 let cryptoAll50Data=null;
 // A separate strategy and saved candidate list. Selection is draft-only until Save.
@@ -6,8 +8,8 @@ const cryptoSMAStrategy='crypto_ob_strength_sma200_closeonly';
 const cryptoHoursStrategy='crypto_ob_strength_sma200_hours';
 const cryptoDailyStrategy='crypto_ob_strength_daily_sma750_hours';
 const cryptoHoursList='crypto_ob_hours_candidates';
-const cryptoPresetFlag=()=> $('strategyLogic').value===cryptoAll50Strategy?'crypto_ob_all50_preset_applied':$('strategyLogic').value===cryptoDailyStrategy?'crypto_ob_daily_preset_applied':$('strategyLogic').value===cryptoHoursStrategy?'crypto_ob_hours_preset_applied':$('strategyLogic').value===cryptoSMAStrategy?'crypto_ob_sma200_preset_applied':'crypto_ob_exit_preset_applied';
-const isCryptoStrength=()=>[cryptoAll50Strategy,cryptoStrengthStrategy,cryptoSMAStrategy,cryptoHoursStrategy,cryptoDailyStrategy].includes($('strategyLogic').value);
+const cryptoPresetFlag=()=> $('strategyLogic').value===cryptoVolStrategy?'ob_volatility_preset_applied': [cryptoAll50Strategy,cryptoVolStrategy].includes($('strategyLogic').value)?'crypto_ob_all50_preset_applied':$('strategyLogic').value===cryptoDailyStrategy?'crypto_ob_daily_preset_applied':$('strategyLogic').value===cryptoHoursStrategy?'crypto_ob_hours_preset_applied':$('strategyLogic').value===cryptoSMAStrategy?'crypto_ob_sma200_preset_applied':'crypto_ob_exit_preset_applied';
+const isCryptoStrength=()=>[cryptoVolStrategy,cryptoAll50Strategy,cryptoStrengthStrategy,cryptoSMAStrategy,cryptoHoursStrategy,cryptoDailyStrategy].includes($('strategyLogic').value);
 let cryptoExitStrengthData=null,cryptoHoursData=null;
 const formatCryptoExitStrength=value=>Number(Number(value).toPrecision(3)).toLocaleString('en-US',{useGrouping:false,maximumFractionDigits:20});
 const cryptoStrengthList='crypto_ob_candidates';
@@ -15,7 +17,8 @@ const cryptoStrengthOff=['sma_enabled','sma_7_50_filter_enabled','sma_exit_enabl
 let cryptoStrengthData=null,cryptoStrengthLoading=false;
 function resetCryptoStrengthLocks(){for(const input of document.querySelectorAll('[data-crypto-strength-lock]')){input.disabled=false;delete input.dataset.cryptoStrengthLock;}}
 function syncCryptoStrengthSettings(){
- const active=isCryptoStrength(),all50=$('strategyLogic').value===cryptoAll50Strategy,daily=$('strategyLogic').value===cryptoDailyStrategy,hours=daily||$('strategyLogic').value===cryptoHoursStrategy,relaxed=all50||hours||$('strategyLogic').value===cryptoSMAStrategy;
+ const vol=$('strategyLogic').value===cryptoVolStrategy;
+ const active=isCryptoStrength(),all50=[cryptoAll50Strategy,cryptoVolStrategy].includes($('strategyLogic').value),daily=$('strategyLogic').value===cryptoDailyStrategy,hours=daily||$('strategyLogic').value===cryptoHoursStrategy,relaxed=all50||hours||$('strategyLogic').value===cryptoSMAStrategy;
  let section=$('cryptoStrengthSettings');
  if(!section){section=document.createElement('details');section.id='cryptoStrengthSettings';section.innerHTML='<summary>Crypto Order Block · Per-coin strengths</summary><p class="note">Research candidates, not proven optimal settings. CLOSED 1h formations only; breaks, S/R, RSI, SMA and volume filters are not used. Opposite qualifying formation closes, reconciles, then reverses subject to risk checks. Fixed $0.50 gross hard stop; fees/slippage can increase loss. Agreed preset: per-coin P&amp;L trailing ON at $5 profit, with a fixed $0.10 drop from its peak; combined trailing OFF. Save settings to apply. Trailing controls remain editable. Breakeven, price trailing, take profit and SMA exits remain off. Saved position size, leverage, Maximum Positions, account protections, schedules and cooldowns remain active. Study used $50 per position. One strategy/list runs at a time.</p><button type="button" id="applyCryptoExitPreset">Apply agreed stop / trailing preset</button><p id="cryptoExitPresetStatus" class="note" role="status"></p><div id="cryptoStrengthValues"></div>';$('fields').append(section);}
  if($('applyCryptoExitPreset')){$('applyCryptoExitPreset').onclick=()=>applyCryptoStrengthExitPresetDraft();$('applyCryptoExitPreset').disabled=symbolsLocked();}
@@ -42,6 +45,21 @@ function syncCryptoStrengthSettings(){
   section.querySelector('p').textContent='Separate all50 research universe or any supported subset. CLOSED1h formed OB entries use each listed raw width; opposite CLOSED1h OB at entry minimum ×32/33 closes only and never reverses on the same signal. NO SMA200, Daily confirmation, SMA7/50, RSI, volume-MA or special hour block. General account protections and saved schedules remain active. INJ/WLD have zero minima: this profile intentionally includes them to match the all50 test; other positive-strength48 profiles do not. First-save defaults: $50 notional, max10, $0.50 stop, per-coin trailing ON $2 trigger/$0.10 fixed drop; BE/combined OFF. Position size, stop, maximum positions and P&L trailing are editable; changes are preserved after saving and depart from the test. Leverage/account limits remain yours. Selection edits the draft only. Pause before saving; a flat reconciled account is required to switch strategy. No automatic activation.';
   $('strategyDescription').textContent='CLOSED1h OB · ALL50 per-coin strengths · NO SMA/Daily/hour block · 3% Lower Exit · Close only · Editable defaults: $50 notional / max10 / $0.50 stop / per-coin trailing $2 trigger + $0.10 fixed drop. Review and save; does not enable orders.';
  }
+ if(vol){
+  section.querySelector('summary').textContent='OB Strength 1h · closed5m volatility permission';
+  section.querySelector('p').textContent='CLOSED1h formed OB, exact frozen50 strengths, no SMA. Latest CLOSED5m ATR14% compared with preceding288 median: Low<=0.75x blocks; Normal/High permit. Missing/stale evidence blocks entry only. New York/DST: Wed/Thu all day; Mon/Tue/Fri16 and21; Sat/Sun04,08,23. Opposite32/33 exits close only regardless of these gates. Defaults: $50 notional, cap10, $1 stop, per-coin trailing$2/$0.10. Editable risk settings; custom settings are untested. No automatic order activation.';
+  $('strategyDescription').textContent='OB Strength: CLOSED1h entry signal + CLOSED5m Normal/High volatility permission · 60 New York hours/week · Close only · Editable defaults.';
+ }
+ let controls=$('obVolatilityControls');
+ if(vol&&!controls){
+  controls=document.createElement('div');controls.id='obVolatilityControls';
+  for(const [key,title] of [['ob_volatility_filter_enabled','Use closed5m volatility permission'],['ob_volatility_schedule_enabled','Use tested60-hour New York schedule']]){
+   const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.id=key;
+   input.oninput=()=>{formDraft[key]=input.checked;dirty=true;};label.append(input,title);controls.append(label);
+  }
+  section.append(controls);
+ }
+ if(controls){controls.hidden=!vol;for(const key of ['ob_volatility_filter_enabled','ob_volatility_schedule_enabled'])$(key).checked=formDraft?.[key]??true;}
  const thresholds=all50?cryptoAll50Data?.entry_thresholds:hours?cryptoHoursData?.entry_thresholds:cryptoStrengthData;
  if(thresholds){
   const box=$('cryptoStrengthValues');box.replaceChildren();
@@ -61,25 +79,27 @@ function syncCryptoStrengthSettings(){
 $('strategyLogic').addEventListener('change',()=>{
  if(!isCryptoStrength()||symbolsLocked()||!formDraft)return;
  formDraft.saved_symbol_lists[formDraft.active_symbol_list]=[...formDraft.symbols];
- const target=$('strategyLogic').value===cryptoAll50Strategy?cryptoAll50List:[cryptoHoursStrategy,cryptoDailyStrategy].includes($('strategyLogic').value)?cryptoHoursList:cryptoStrengthList;
+ const target=[cryptoAll50Strategy,cryptoVolStrategy].includes($('strategyLogic').value)?cryptoAll50List:[cryptoHoursStrategy,cryptoDailyStrategy].includes($('strategyLogic').value)?cryptoHoursList:cryptoStrengthList;
+ if($('strategyLogic').value===cryptoVolStrategy)formDraft.ob_volatility_preset_applied=false;
  formDraft.active_symbol_list=target;
- formDraft.symbols=[...(formDraft.saved_symbol_lists[target]||[])];
+ formDraft.symbols=$('strategyLogic').value===cryptoVolStrategy?[...cryptoVolSymbols]:[...(formDraft.saved_symbol_lists[target]||[])];
  dirty=true;renderSymbolLists();renderWatchlist();renderScope();renderStrategyDescription();stageCryptoStrengthExitPreset();
 });
 
 function applyCryptoStrengthExitPresetDraft(){
  if(symbolsLocked()||!formDraft||!isCryptoStrength())return;
  $('coin_pnl_trailing_enabled').checked=true;
- const all50=$('strategyLogic').value===cryptoAll50Strategy;
+ const all50=[cryptoAll50Strategy,cryptoVolStrategy].includes($('strategyLogic').value);
  const hours=[cryptoHoursStrategy,cryptoDailyStrategy].includes($('strategyLogic').value);
  $('coin_pnl_trailing_activation_dollars').value=all50?2:hours?2.5:5;
  if(hours||all50){$('position_value').value=50;$('max_positions').value=10;}
- if(all50){$('stop_dollars').value=.5;$('take_profit_enabled').checked=false;$('trailing_enabled').checked=false;}
+ if(all50){$('stop_dollars').value=$('strategyLogic').value===cryptoVolStrategy?1:.5;$('take_profit_enabled').checked=false;$('trailing_enabled').checked=false;}
  $('coin_pnl_trailing_drop_dollars').value=.1;
  $('pnl_trailing_enabled').checked=false;
  if($('strategyLogic').value!==cryptoSMAStrategy)$('coin_breakeven_enabled').checked=false;
  formDraft[cryptoPresetFlag()]=true;dirty=true;
- $('cryptoExitPresetStatus').textContent=all50?'Draft: $50 notional; max10; $0.50 stop; per-coin trailing $2 / $0.10; BE/combined OFF. Review and save; later edits stay editable.':hours?'Draft: $50 position value; maximum 10; $0.50 stop; per-coin trailing $2.50 / $0.10; breakeven and combined OFF. Save to apply.':'Draft: $0.50 stop; per-coin trailing ON · trigger $5.00 · fixed drop $0.10; combined OFF. Save settings to apply.';
+ if($('strategyLogic').value===cryptoVolStrategy){formDraft.ob_volatility_filter_enabled=true;formDraft.ob_volatility_schedule_enabled=true;$('coin_pnl_trailing_enabled').dispatchEvent(new Event('input',{bubbles:true}));}
+ $('cryptoExitPresetStatus').textContent=$('strategyLogic').value===cryptoVolStrategy?'Draft: $50 notional / cap10 / $1 stop / trailing$2/$0.10; volatility and60h gates ON. Editable; save does not enable orders.':all50?'Draft: $50 notional; max10; $0.50 stop; per-coin trailing $2 / $0.10; BE/combined OFF. Review and save; later edits stay editable.':hours?'Draft: $50 position value; maximum 10; $0.50 stop; per-coin trailing $2.50 / $0.10; breakeven and combined OFF. Save to apply.':'Draft: $0.50 stop; per-coin trailing ON · trigger $5.00 · fixed drop $0.10; combined OFF. Save settings to apply.';
 }
 function stageCryptoStrengthExitPreset(){
  if(formDraft&&isCryptoStrength()&&!formDraft[cryptoPresetFlag()]){
@@ -90,9 +110,19 @@ function stageCryptoStrengthExitPreset(){
 
 function validateCryptoStrengthSymbols(cfg){
  if(!isCryptoStrength())return;
- const all50=cfg.strategy===cryptoAll50Strategy,hours=[cryptoHoursStrategy,cryptoDailyStrategy].includes(cfg.strategy);
+ const all50=[cryptoAll50Strategy,cryptoVolStrategy].includes(cfg.strategy),hours=[cryptoHoursStrategy,cryptoDailyStrategy].includes(cfg.strategy);
  const thresholds=all50?cryptoAll50Data?.entry_thresholds:hours?cryptoHoursData?.entry_thresholds:cryptoStrengthData;
  if(!thresholds)return; // Server remains authoritative when catalogue is unavailable.
  const unsupported=cfg.symbols.filter(s=>!(s in thresholds));
  if(unsupported.length)throw Error('This strategy has no configured strength for: '+unsupported.join(', ')+'. '+(all50?'Choose All 50 OB Strength Candidates or a supported subset.':'For the tested broader universe, choose Crypto OB · 1h Close · All 50 Strength · No SMA, or choose this strategy’s supported candidate list.'));
 }
+
+// The base renderer assigns formDraft after creating indicator controls.
+// Refresh this profile's switches from the initialized saved draft, not a
+// provisional default while the first asynchronous render is in progress.
+const cryptoVolRenderSettings=renderSettings;
+renderSettings=function(...args){
+ const result=cryptoVolRenderSettings(...args);
+ if(formDraft?.strategy===cryptoVolStrategy)syncCryptoStrengthSettings();
+ return result;
+};

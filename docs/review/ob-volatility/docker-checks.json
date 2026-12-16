@@ -1,0 +1,25 @@
+{
+  "platform": "Cloud Linux Docker",
+  "image_build": true,
+  "health": true,
+  "live_enabled": false,
+  "credentials_mounted": false,
+  "fresh_isolated_volume": true,
+  "default_symbols": 50,
+  "defaults": {
+    "notional": 50,
+    "cap": 10,
+    "stop": 1,
+    "trailing_activation": 2,
+    "trailing_drop": 0.1
+  },
+  "edited_save": true,
+  "restart_persistence": true,
+  "retained_overrides": {
+    "notional": 75,
+    "cap": 3,
+    "stop": 1.5
+  },
+  "production_touched": false,
+  "windows_verified": false
+}

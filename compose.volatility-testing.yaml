@@ -1,0 +1,22 @@
+# Standalone original THOTH review only. Never combine with live Compose files.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    ports:
+      - "127.0.0.1:${THOTH_TEST_PORT:-8118}:8080"
+    environment:
+      THOTH_ENABLE_LIVE: "0"
+      THOTH_ALLOW_UNVERIFIED_LIVE: "0"
+      THOTH_DB: /app/data/live.sqlite
+    volumes:
+      - volatility-testing-data:/app/data
+    mem_limit: 512m
+    cpus: 1
+volumes:
+  volatility-testing-data:

@@ -1,0 +1,11 @@
+{
+  "original_live_disabled": true,
+  "defaults": true,
+  "edited_save_reload": true,
+  "reselect_defaults": true,
+  "viewports": [
+    1440,
+    390
+  ],
+  "browser_errors": []
+}

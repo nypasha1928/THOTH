@@ -13,6 +13,7 @@ class FeedAdapter:
     def __init__(self,supervisor):
         self.supervisor=supervisor
         self.path=supervisor.path
+        self.volatility_cache={}
         self.volume_delta_data={}
         self.volume_delta_25_data={}
         self.history_recovery={}
@@ -140,6 +141,18 @@ class FeedAdapter:
             self.primary_history_recovery[symbol]={'interval':timeframe,**status,'active':any(report.get('active') for report in frames.values()),'frames':frames}
         return rows
 
+    def volatility_inputs(self,symbol,now):
+        from .volatility import measure
+        boundary=int(now)//300*300
+        cached=self.volatility_cache.get(symbol)
+        if cached and cached.get('as_of')==boundary:return dict(cached)
+        # Include the forming candle without shortening the closed ATR window.
+        rows=self.supervisor.client.candles(symbol,'5',limit=306)
+        proof=dict(measure(rows,now),symbol=symbol,timeframe='5')
+        if proof.get('as_of')==boundary and proof.get('status') in ('low','normal','high'):
+            self.volatility_cache[symbol]=proof
+        return dict(proof)
+
     def closed_hour_inputs(self,symbol):
         """Repair real missing candles in bounded download work, never on the order path."""
         from .history_backfill import recover,quarantine_hourly,validate_hourly
@@ -161,7 +174,7 @@ class FeedAdapter:
         if not self.supervisor.client:raise ValueError('Testnet is not connected')
         cfg=Settings(**{k:v for k,v in self.supervisor.load()['config'].items() if k in Settings.model_fields})
         if cfg.timeframe!=interval:raise ValueError('Strategy timeframe changed during download; waiting for next scan')
-        if cfg.strategy=='crypto_ob_strength_1h_all50_closeonly':return self.closed_hour_inputs(symbol)
+        if cfg.strategy in ('crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m'):return self.closed_hour_inputs(symbol)
         if cfg.strategy in REJECTION_STRATEGIES:return self.staged_primary_inputs(symbol,'240')
         if cfg.strategy in ('order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early'):
             return self.closed_hour_inputs(symbol)

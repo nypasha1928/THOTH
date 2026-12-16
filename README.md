@@ -40,6 +40,10 @@ The same Analysis section includes **Fast movers · sampled price speed** for Or
 
 This reuses existing 4h candle close-price observations and their existing SQLite transaction, with no new exchange calls. It needs two continuous observations after restart, excludes samples older than five minutes and ignores intervals longer than the entry observation budget. It measures current sampled net speed, not complete volatility: a spike and pullback between checks can cancel out. It is not a liquidity/safety rating or an automatic coin filter. Rank availability is not evidence that a trade signal or volume gate passed.
 
+## OB Strength + volatility testing preview
+
+A separate testing branch adds closed1h OB Strength with closed5m volatility permission and the tested60-hour New York schedule. See [settings, evidence and isolated live-disabled preview](docs/review/ob-volatility/README.md). Production is unchanged; selecting a profile never activates orders.
+
 ## Development
 
 Python 3.12+, one application process per data directory:
