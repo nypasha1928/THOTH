@@ -2,7 +2,9 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home --uid 10001 thoth
+RUN --mount=type=secret,id=build_ca \
+    if [ -s /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi; \
+    pip install --no-cache-dir -r requirements.txt && useradd --create-home --uid 10001 thoth
 COPY --chown=thoth:thoth thoth ./thoth
 COPY --chown=thoth:thoth web ./web
 COPY --chown=thoth:thoth tools ./tools

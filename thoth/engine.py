@@ -165,7 +165,7 @@ class Engine:
                 raise ValueError('Position already open in this direction')
             current['mark'] = order.price
             self.close(s, current, 'Opposite paper signal')
-            if s['settings']['strategy'] in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours','crypto_ob_strength_1h_all50_closeonly'):
+            if s['settings']['strategy'] in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours','crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m'):
                 s['signals']=(s['signals']+[order.signal_id])[-10000:]
                 return True
             self.risk(s)
@@ -231,17 +231,23 @@ class Engine:
                         from .rejection_profiles import validate_entry
                         if any(p['symbol']==symbol for p in s['positions']):continue
                         validate_entry(symbol,observation['signal'],observation.get('entry_context'),utcnow().timestamp(),observation['mark'],strategy=cfg['strategy'])
-                    if cfg['strategy'] in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours','crypto_ob_strength_1h_all50_closeonly'):
+                    if cfg['strategy'] in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours','crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m'):
                         from .crypto_ob_sma200 import validate_entry,validate_exit
                         if cfg['strategy']=='crypto_ob_strength_sma200_hours':
                             from .crypto_ob_hours import validate_entry,validate_exit
                         if cfg['strategy']=='crypto_ob_strength_daily_sma750_hours':
                             from .crypto_ob_daily import validate_entry,validate_exit
-                        if cfg['strategy']=='crypto_ob_strength_1h_all50_closeonly':
+                        if cfg['strategy'] in ('crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m'):
                             from .crypto_ob_all50 import validate_entry,validate_exit
+                        if cfg['strategy']=='crypto_ob_strength_1h_volatility5m':
+                            from .ob_volatility import validate_entry,validate_exit
                         held=next((p for p in s['positions'] if p['symbol']==symbol),None)
                         check=validate_exit if held else validate_entry
-                        check(symbol,observation['signal'],observation.get('entry_context'),utcnow().timestamp())
+                        options={'filter_enabled':cfg.get('ob_volatility_filter_enabled',True)} if cfg['strategy']=='crypto_ob_strength_1h_volatility5m' else {}
+                        if cfg['strategy']=='crypto_ob_strength_1h_volatility5m' and not held and cfg.get('ob_volatility_schedule_enabled',True):
+                            from .ob_volatility import schedule_block
+                            if schedule_block(utcnow().timestamp()):continue
+                        check(symbol,observation['signal'],observation.get('entry_context'),utcnow().timestamp(),**options)
                     self._place(s, PaperOrder(symbol=symbol, side=observation['signal'],
                         price=observation['mark'], signal_id=f'{identity}:{symbol}:{stamp}'), origin='automatic')
                     if cfg['strategy'] in REJECTION_STRATEGIES:
