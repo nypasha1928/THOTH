@@ -75,6 +75,7 @@ class Settings(BaseModel):
     position_value: float = Field(default=50, gt=0, le=100000, allow_inf_nan=False)
     leverage: int = Field(default=20, ge=1, le=100)
     stop_dollars: float = Field(default=1, gt=0, allow_inf_nan=False)
+    retain_open_positions: bool = False
     ob_volatility_preset_applied: bool = False
     ob_volatility_filter_enabled: bool = True
     ob_volatility_schedule_enabled: bool = True
@@ -155,6 +156,7 @@ class Settings(BaseModel):
 
     @model_validator(mode='after')
     def valid_symbols(self):
+        retained_scope=self.loss_streak_scope if self.retain_open_positions else None
         import re
         self.saved_symbol_lists={**default_symbol_lists(),**self.saved_symbol_lists}
         self.symbols=[s for s in self.symbols if s not in EXCLUDED_SYMBOLS]
@@ -282,6 +284,7 @@ class Settings(BaseModel):
         self.minor=False
         if self.strategy in ('sr_breakout','sr_sma_7_50','sr_hourly_intrabar','sr_rsi_daily','sr_inverse_intrabar','sr_rsi_volume_gate','sr_order_block_gate','sr_volume_intrabar') and not (self.major or self.minor):
             raise ValueError('Enable at least one level family')
+        if retained_scope is not None:self.loss_streak_scope=retained_scope
         return self
 
 

@@ -160,6 +160,7 @@ class TestnetSupervisor:
         state.setdefault('equity_trailing',{})
         state.setdefault('equity_cashflows',{})
         state.setdefault('equity_trailing_resume_intent',False)
+        state.setdefault('retained_management',{})
         for owner in state['owned'].values():
             owner.setdefault('coin_trailing_config',dollar_defaults(state['config']))
         return state
@@ -190,6 +191,10 @@ class TestnetSupervisor:
             'monitor_failures':s.get('monitor_failures',[]),
             'entry_schedule':self._schedule_status(s),
             'exit_rules':{'closed_1m_sma7_14_cross':s['config']['strategy']=='volume_delta_1h_windows_sma7_14_exit','closed_1m_sma7':s['config']['strategy']=='volume_delta_1h_midpoint_sma7_exit','close_only':True},
+            'retained_worker':deepcopy(getattr(self,'retained_worker_health',{'status':'not_started','last_cycle':None})),
+            'retained_strategies':[dict(id=k,strategy=g['config']['strategy'],timeframe=g['config']['timeframe'],
+                symbols=[coin for coin,o in s['owned'].items() if o.get('retained_group')==k],health=g.get('health',{}))
+                for k,g in s.get('retained_management',{}).items()],
             'entry_filters':{'ob_volatility':{'enabled':s['config']['strategy']=='crypto_ob_strength_1h_volatility5m','filter_enabled':s['config'].get('ob_volatility_filter_enabled',True),'schedule_enabled':s['config'].get('ob_volatility_schedule_enabled',True),'timeframe':'5','allowed':['normal','high']},'crypto_ob_all50':{**ALL50_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_1h_all50_closeonly'},'ob_second_rejection':{**{**OB_RETEST_POLICY,'strategy':s['config']['strategy'] if s['config']['strategy'] in OB_STRATEGIES else 'ob_4h_second_rejection_close'},'enabled':s['config']['strategy'] in OB_STRATEGIES},'sma50_rejection':{**rejection_policy(SMA_FIRST),'enabled':s['config']['strategy']==SMA_FIRST},'crypto_ob_daily':{**CRYPTO_OB_DAILY_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_daily_sma750_hours','entry_block_reason':crypto_hours_reason(self.clock()) if s['config']['strategy']=='crypto_ob_strength_daily_sma750_hours' else None},'crypto_ob_hours':{**CRYPTO_OB_HOURS_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_sma200_hours','entry_block_reason':crypto_hours_reason(self.clock()) if s['config']['strategy']=='crypto_ob_strength_sma200_hours' else None},'crypto_ob_sma200':{**CRYPTO_OB_SMA200_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_sma200_closeonly'},'crypto_ob_strength':{'enabled':s['config']['strategy']=='crypto_ob_strength_1h_close','thresholds':dict(CRYPTO_OB_THRESHOLDS),'timeframe':'60','stop_dollars':CRYPTO_OB_STOP,'formations_only':True},'major_pullback_intrabar':{'enabled':s['config']['strategy']=='major_pullback_30m_intrabar','source_timeframe':'30','confirmation_timeframe':'15','sma200':False,'max_distance_atr':.25,'entry_buffer_bps':2,'fixed_entry_windows':False},'trend_breakout':{'enabled':s['config']['strategy']=='trend_major_breakout_30m_close','signal_timeframe':'30','max_distance_atr':.25,'entry_buffer_bps':2,'risk_mode':'saved_account_settings'},'trend_pullback':{'enabled':s['config']['strategy']=='trend_major_pullback_30m_close','signal_timeframe':'30','max_distance_atr':.25,'entry_buffer_bps':2,'risk_mode':'saved_account_settings'},'sma200':{'enabled':s['config']['strategy'] in ('crypto_ob_strength_sma200_hours','crypto_ob_strength_sma200_closeonly','order_block_sr_1h_early','trend_major_pullback_30m_close','trend_major_breakout_30m_close'),'period':200,'timeframe':'60','basis':'completed hourly candles','equality':'block','insufficient_data':'block'},'volume_delta':{'enabled':s['config']['strategy'] in ('volume_delta_intrabar','volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit'),'sma7_50':s['config']['volume_delta']['sma_filter'],'bull_type':s['config']['volume_delta']['bull_type'],'bear_type':s['config']['volume_delta']['bear_type'],'bullish':s['config']['volume_delta']['bullish'],'bearish':s['config']['volume_delta']['bearish']}},
             'last_portfolio_stop':s.get('last_portfolio_stop'),
             'hourly_entry_slot':dict(enabled=s['config']['strategy']=='ob_sr_minute_hourly',
@@ -235,7 +240,11 @@ class TestnetSupervisor:
             self.state=self.load()
             if self.state['entries']:raise ValueError('Pause '+self.label+' entries before editing settings')
             from .tradfi import EXCLUDED_SYMBOLS
-            if any(s not in cfg.symbols and s not in EXCLUDED_SYMBOLS for s in self.state['owned']):raise ValueError('Close managed positions before removing their symbols')
+            changing=cfg.strategy!=self.state['config']['strategy'] or cfg.timeframe!=self.state['config']['timeframe']
+            handing_over=bool(cfg.retain_open_positions and changing and self.state['owned'])
+            if any(s not in cfg.symbols and s not in EXCLUDED_SYMBOLS and not self.state['owned'][s].get('retained_group')
+                   for s in self.state['owned']) and not handing_over:
+                raise ValueError('Keep managed symbols selected, or enable retaining open positions when changing strategy')
             migrate_ob=(self.state['config']['strategy']=='crypto_ob_strength_1h_close'
                 and cfg.strategy=='crypto_ob_strength_sma200_closeonly'
                 and self.state['config']['timeframe']==cfg.timeframe=='60')
@@ -245,7 +254,8 @@ class TestnetSupervisor:
             migrate_daily=(self.state['config']['strategy']=='crypto_ob_strength_sma200_hours'
                 and cfg.strategy=='crypto_ob_strength_daily_sma750_hours'
                 and self.state['config']['timeframe']==cfg.timeframe=='60')
-            if cfg.strategy!=self.state['config']['strategy'] or cfg.timeframe!=self.state['config']['timeframe']:
+            if handing_over:migrate_ob=migrate_hours=migrate_daily=False
+            if changing:
                 if self.state['management'] and self.client is None:
                     raise ValueError('Recover account management before changing strategy or timeframe')
                 active_records=[r for r in self.journal.records() if r['phase'] not in ('closed','cancelled','rejected')] if self.journal else []
@@ -256,16 +266,37 @@ class TestnetSupervisor:
                         and all(o.get('strategy') in (('crypto_ob_strength_1h_close','crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours') if migrate_daily else ('crypto_ob_strength_1h_close','crypto_ob_strength_sma200_closeonly') if migrate_hours else ('crypto_ob_strength_1h_close',)) and o.get('protection_confirmed')
                             and not o.get('close_link') and not o.get('signal_exit') for o in self.state['owned'].values())
                         and all(r['phase']=='protected' and r['link'] in owner_links for r in active_records))
-                    if not migration_ready:
+                    if handing_over:
+                        if (not self.state['management'] or not self.client or self.state.get('flatten_reason')
+                                or self.state.get('schedule_exit',{}).get('active')
+                                or any(not o.get('protection_confirmed') or o.get('close_link') or o.get('signal_exit') for o in self.state['owned'].values())
+                                or any(r['phase']!='protected' or r['link'] not in owner_links for r in active_records)):
+                            raise ValueError('Recover management and reconcile pending orders; all retained positions need verified stops')
+                        positions=self.positions()
+                        if any(symbol not in positions or dec(positions[symbol].get('stopLoss','0'))<=0 for symbol in self.state['owned']):
+                            raise ValueError('Cannot retain positions without fresh verified exchange protection')
+                    elif not migration_ready:
                         raise ValueError('Close managed positions and reconcile pending orders before changing strategy or timeframe')
             if self.state['owned'] and cfg.margin_mode!=self.state['config']['margin_mode']:
                 raise ValueError('Cannot change margin mode while positions are open')
+            if handing_over:
+                from .retained_management import pin,ACCOUNT_FIELDS
+                previous=deepcopy(self.state['config'])
+                pin(self,previous)
+                # Account/basket protection remains shared across old and new
+                # positions; a preset selection must not silently disable it.
+                cfg=TestnetSettings(**{**cfg.model_dump(),**{k:previous[k] for k in ACCOUNT_FIELDS if k in previous}})
+                self.state['pending_signals']={};self.state['reversals']={}
+            retained={s for s,o in self.state['owned'].items() if o.get('retained_group')}
+
             if cfg.strategy!='sma_7_50_intrabar' or not cfg.sma_ob_exit_enabled:
-                self.state['order_block_exit_blocks']={}
-                for owner in self.state['owned'].values():owner.pop('order_block_exit_error',None)
+                self.state['order_block_exit_blocks']={s:v for s,v in self.state['order_block_exit_blocks'].items() if s in retained}
+                for symbol,owner in self.state['owned'].items():
+                    if symbol not in retained:owner.pop('order_block_exit_error',None)
             if not cfg.sma_exit_enabled:
-                self.state['sma_exit_blocks']={}
-                for owner in self.state['owned'].values():owner.pop('sma_exit_error',None)
+                self.state['sma_exit_blocks']={s:v for s,v in self.state['sma_exit_blocks'].items() if s in retained}
+                for symbol,owner in self.state['owned'].items():
+                    if symbol not in retained:owner.pop('sma_exit_error',None)
             if cfg.strategy in STAGED_STRATEGIES:
                 before=Settings(**{k:v for k,v in self.state['config'].items() if k in Settings.model_fields})
                 changed=before.strategy!=cfg.strategy or strategy_fingerprint(before)!=strategy_fingerprint(cfg)
@@ -281,7 +312,7 @@ class TestnetSupervisor:
             breakeven_keys=('coin_breakeven_enabled','coin_breakeven_trigger_dollars','coin_breakeven_action_dollars')
             if any(self.state['config'].get(key)!=getattr(cfg,key) for key in breakeven_keys):
                 for owner in self.state['owned'].values():
-                    if not owner.get('coin_breakeven',{}).get('triggered'):
+                    if not owner.get('retained_group') and not owner.get('coin_breakeven',{}).get('triggered'):
                         owner['coin_breakeven']={}
                         trailing_diagnostics.event(owner,'breakeven_settings_reset',self.clock())
             coin_keys=('coin_pnl_trailing_enabled','coin_pnl_trailing_activation_dollars','coin_pnl_trailing_drop_dollars')
@@ -587,7 +618,10 @@ class TestnetSupervisor:
             from .staged_entry import new_gate,result
             if owner.get('strategy') in TWO_DIRECTION_STRATEGIES:
                 from .two_direction_gate import new_gate
-            gate=self.state.setdefault('entry_gates',{}).setdefault(symbol,new_gate())
+            runtime=self.state
+            if owner.get('retained_group'):
+                runtime=self.state['retained_management'][owner['retained_group']]['runtime']
+            gate=runtime.setdefault('entry_gates',{}).setdefault(symbol,new_gate())
             if result(gate,pnl,self.clock(),cfg.consecutive_losses,cfg.pause_minutes):
                 self.state['pending_signals'].pop(symbol,None);self.state['reversals'].pop(symbol,None)
                 self.event(symbol+': two-stage gate locked after '+str(gate['losses'])+' consecutive losses; cooldown '+str(cfg.pause_minutes)+' minutes, then a NEW '+('CLOSED 30m Order Block / S/R' if cfg.strategy==CLOSED_TWO_DIRECTION else '1h window Order Block / S/R' if cfg.strategy==TWO_DIRECTION else 'CLOSED 1h Order Block / S/R' if cfg.strategy==HOUR_GATE else '4h/Daily')+' signal is required')
@@ -802,9 +836,11 @@ class TestnetSupervisor:
         for symbol,p in active.items():
             owner=self.state['owned'][symbol]
             if owner.get('close_link') or owner.get('signal_exit'):continue
+            from .retained_management import owner_settings
+            individual=owner_settings(owner,cfg)
             before=owner.get('coin_breakeven',{})
-            updated=advance_breakeven(before,p['unrealisedPnl'],cfg.coin_breakeven_enabled,
-                cfg.coin_breakeven_trigger_dollars,cfg.coin_breakeven_action_dollars,self.clock())
+            updated=advance_breakeven(before,p['unrealisedPnl'],individual.coin_breakeven_enabled,
+                individual.coin_breakeven_trigger_dollars,individual.coin_breakeven_action_dollars,self.clock())
             owner['coin_breakeven']=updated
             if updated.get('active') and not before.get('active'):
                 self.event(symbol+': breakeven armed; fixed close floor '+updated['action']+' USDT')
@@ -998,7 +1034,8 @@ class TestnetSupervisor:
             for symbol,owner in list(self.state['owned'].items()):
                 p=active.get(symbol)
                 if p:
-                    try:self._manage_order_block_exit(symbol,owner,p,cfg)
+                    from .retained_management import owner_settings
+                    try:self._manage_order_block_exit(symbol,owner,p,owner_settings(owner,cfg))
                     except Exception as exc:
                         details=failure_details(exc,'order_block_exit')
                         owner['order_block_exit_error']=details
@@ -1011,7 +1048,8 @@ class TestnetSupervisor:
             for symbol,owner in list(self.state['owned'].items()):
                 p=active.get(symbol)
                 if p:
-                    try:self._manage_sma_exit(symbol,owner,p,cfg)
+                    from .retained_management import owner_settings
+                    try:self._manage_sma_exit(symbol,owner,p,owner_settings(owner,cfg))
                     except Exception as exc:
                         # Still manage every other exit and account risk if candle reads fail.
                         details=failure_details(exc,'sma_exit')
@@ -1364,7 +1402,7 @@ class TestnetSupervisor:
             if monitor_account or last_monitor is None or not 0<=self.clock()-last_monitor<=15:
                 try:self.monitor()
                 except Exception as exc:self._monitor_failure(exc)
-            identity=hashlib.sha256(json.dumps(cfg,sort_keys=True).encode()).hexdigest()[:16]
+            identity=getattr(self,'_signal_namespace',None) or hashlib.sha256(json.dumps(cfg,sort_keys=True).encode()).hexdigest()[:16]
             for symbol,observation in observations.items():
                 key=identity+':'+symbol
                 if current.strategy in TWO_DIRECTION_STRATEGIES or current.strategy in DELAYED_STRATEGIES:
@@ -1374,6 +1412,9 @@ class TestnetSupervisor:
                 stamp=observation['time'];previous=self.state['cursors'].get(key)
                 if previous is not None and stamp<=previous:continue
                 if current.strategy in TWO_DIRECTION_STRATEGIES and previous is None:observation={**observation,'volume_signal':None}
+                if self.state['owned'].get(symbol,{}).get('retained_group') and not getattr(self,'_retained_view',False):
+                    self.state['cursors'][key]=stamp;self.save()
+                    continue  # The entry profile cannot exit or reverse another profile's position.
                 if current.strategy in STAGED_STRATEGIES:observation=self._staged_observation(symbol,observation,current)
                 self.state['cursors'][key]=stamp
                 self.save()  # Never replay this closed candle after a crash.
@@ -1424,7 +1465,7 @@ class TestnetSupervisor:
                         self._signal_decision(symbol,'skipped: position already open; protection-only exits, entry signals ignored',observation);continue
                     if owner['side']==side:
                         self._signal_decision(symbol,'skipped: same-direction position already open',observation);continue
-                    if current.strategy in ('volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit') and (len(self.state['owned'])>=current.max_positions or self._reversal_block_reason(symbol)):
+                    if not getattr(self,'_retained_view',False) and current.strategy in ('volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit') and (len(self.state['owned'])>=current.max_positions or self._reversal_block_reason(symbol)):
                         self._signal_decision(symbol,'skipped: replacement entry unavailable; existing exits remain active',observation);continue
                     reason='Opposite CLOSED 1h OB · 3.03% lower exit strength (close only)' if current.strategy in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours') else 'Opposite strength-qualified CLOSED 1h Order Block formation' if current.strategy=='crypto_ob_strength_1h_close' else 'Opposite CLOSED 15m-confirmed 30m Major bounce/rejection' if current.strategy=='major_pullback_30m_intrabar' else 'Opposite CLOSED 30m trend-aligned Major breakout' if current.strategy=='trend_major_breakout_30m_close' else 'Opposite CLOSED 30m trend-aligned Major pullback' if current.strategy=='trend_major_pullback_30m_close' else 'Opposite CLOSED 30m price / SMA50 cross' if current.strategy=='price_sma50_30m_close' else 'Opposite delayed CLOSED 30m signal' if current.strategy in DELAYED_STRATEGIES else ('Third CLOSED 1m direction (close only)' if observation.get('two_direction_action')=='exit' else 'Second CLOSED 1m direction (reverse)') if current.strategy==CLOSED_TWO_DIRECTION else ('Third 1m Order Block / S/R direction (close only)' if observation.get('two_direction_action')=='exit' else 'Second 1m Order Block / S/R direction (reverse)') if current.strategy in TWO_DIRECTION_STRATEGIES else 'Opposite :30 Volume Delta signal' if current.strategy in ('volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit') else 'Opposite CLOSED 1m Order Block / S/R signal' if current.strategy==HOUR_GATE else 'Opposite 1m Order Block / S/R signal' if current.strategy=='ob_sr_minute_hourly' else 'Opposite SMA 7/50 intrabar crossover' if current.strategy=='sma_7_50_intrabar' else 'Opposite 4h/Daily S/R breakout or bounce/rejection' if current.strategy=='sr_4h_daily_unfiltered' else 'Opposite S/R volume signal' if current.strategy=='sr_volume_intrabar' else 'Opposite Order Block / S/R signal' if current.strategy in ('order_block_sr_intrabar','order_block_sr_1h','order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early') else 'Opposite Order Block signal' if current.strategy in (ORDER_BLOCK_STRATEGY,'order_block_intrabar') else 'Opposite Volume Delta signal' if current.strategy in ('sma_7_50_intrabar','sr_volume_intrabar','sr_4h_daily_unfiltered','volume_delta_intrabar','volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit','order_block_intrabar','order_block_sr_intrabar','order_block_sr_1h','order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early',*STAGED_STRATEGIES) else 'Opposite inverse S/R signal' if current.strategy=='sr_inverse_intrabar' else 'Opposite Daily S/R or RSI signal' if current.strategy=='sr_rsi_daily' else 'Opposite RSI signal' if current.strategy=='rsi_hourly_intrabar' else 'Opposite combined S/R or SMA 7/50 signal' if current.strategy=='sr_sma_7_50' else 'Opposite SMA crossover' if current.strategy in ('sma_cross','sma_7_50') else 'Opposite breakout'
                     if current.strategy in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours','crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m'):
