@@ -125,7 +125,28 @@ function enhanceRow(row,p) {
     const label=document.createElement('strong');label.textContent=({legacy:'Both · retained existing setup',percentage:'Percentage',dollars:'Dollar amount',off:'Off'})[method];cell.append(label);
     const add=text=>{const line=document.createElement('div');line.textContent=text;cell.append(line);};
     if(price.enabled)add(`Activate ${moneyValue(price.activation_pct)}% (${price.activation_basis==='price'?'price':'margin'}); pullback ${moneyValue(price.distance_pct)}% (${price.distance_basis==='price'?'price':'margin'}) · ${price.active?'active':'waiting'}`);
-    if(dollar.enabled)add(`Activate +${moneyValue(dollar.activation)} USDT; drop ${moneyValue(dollar.drop)} USDT · ${state.triggered?'closing':state.active?'active':'waiting'}`);
+    if(dollar.enabled){
+        add(`Activate +${moneyValue(dollar.activation)} USDT; drop ${moneyValue(dollar.drop)} USDT · ${state.triggered?'closing':state.active?'active':'waiting'}`);
+        const number=value=>value===null||value===undefined||value===''?NaN:Number(value);
+        const current=number(state.current),peak=number(state.peak),floor=number(state.threshold);
+        const trigger=number(dollar.activation),drop=number(dollar.drop);
+        const meter=document.createElement('progress');meter.className='coin-trailing-meter';meter.max=100;
+        meter.style.width='100%';meter.style.minWidth='110px';meter.style.accentColor='#c5f47a';
+        if(state.active||state.triggered){
+            if(Number.isFinite(peak))add('Peak +'+moneyValue(peak)+' USDT');
+            if(Number.isFinite(floor))add('Close floor '+moneyValue(floor)+' USDT');
+            meter.setAttribute('aria-label','Per-coin trailing giveback used');
+            if(state.triggered)meter.value=100;
+            else if(Number.isFinite(current)&&Number.isFinite(peak)&&drop>0)meter.value=Math.max(0,Math.min(100,100*(peak-current)/drop));
+            const note=document.createElement('div');note.className='coin-trailing-meter-note';
+            note.textContent=state.triggered?'Close requested · awaiting settlement':Number.isFinite(current)&&Number.isFinite(peak)?'Giveback '+moneyValue(Math.max(0,peak-current))+' / '+moneyValue(drop)+' USDT':'Active · awaiting server sample';
+            cell.append(meter,note);
+        }else{
+            meter.setAttribute('aria-label','Per-coin trailing activation progress');
+            if(Number.isFinite(current)&&trigger>0)meter.value=Math.max(0,Math.min(100,100*current/trigger));
+            cell.append(meter);
+        }
+    }
     if(!price.enabled&&price.stop)add('Existing exchange stop retained at '+marketPrice(price.stop));
     if(p.coin_breakeven?.active)add('Breakeven floor '+moneyValue(p.coin_breakeven.action)+' USDT');
     const edit=document.createElement('button');edit.type='button';edit.textContent='Edit';edit.disabled=!p.position_id||p.close_pending||!lv.management;
