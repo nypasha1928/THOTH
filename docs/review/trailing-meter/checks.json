@@ -1,0 +1,17 @@
+{
+  "cases": [
+    "waiting",
+    "at_trigger",
+    "above_trigger",
+    "giveback",
+    "closing"
+  ],
+  "viewports": [
+    1440,
+    390
+  ],
+  "server_state_authoritative": true,
+  "pinned_trigger_not_global": true,
+  "live_disabled": true,
+  "errors": []
+}
