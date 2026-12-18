@@ -13,6 +13,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 from .security import SecurityStore,password_matches
 from .security_routes import perform
+from .auth_work import LOGIN_WORK,SESSION_WORK,AuthBusy
 
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from .credentials import runtime_secret
@@ -40,12 +41,17 @@ def security_store():
     return _store
 
 
-def limited(host):
+def limited(host,record=True):
     with _lock:
-        attempts=_attempts[host]
-        while attempts and attempts[0]<time.time()-900:attempts.popleft()
-        if len(attempts)>=5:return True
-        attempts.append(time.time())
+        now=time.time()
+        # Remove inactive IPs so expired failure buckets do not accumulate.
+        for key in list(_attempts):
+            bucket=_attempts[key]
+            while bucket and bucket[0]<now-900:bucket.popleft()
+            if not bucket:del _attempts[key]
+        attempts=_attempts.get(host)
+        if attempts is not None and len(attempts)>=5:return True
+        if record:_attempts[host].append(now)
     return False
 
 
@@ -67,18 +73,38 @@ def token(revision=None):
 def authorized(request):
     if not PASSWORD:return True
     raw=request.cookies.get('thoth_session','')
+    if len(raw)>512:return False
     try:
         body,signature=raw.rsplit('.',1)
         expiry_text,nonce,revision=body.split('.')
         expiry=int(expiry_text)
-        if int(revision)!=security_store().read()['revision']:return False
-        if hashlib.sha256(raw.encode()).hexdigest() in _revoked:return False
-        return time.time()<expiry<=time.time()+28801 and hmac.compare_digest(
+        valid=time.time()<expiry<=time.time()+28801 and hmac.compare_digest(
             signature,hmac.new(KEY,body.encode(),hashlib.sha256).hexdigest())
+        if not valid:return False  # Reject forged/expired cookies before SQLite.
+        if int(revision)!=security_store().read()['revision']:return False
+        with _lock:
+            return hashlib.sha256(raw.encode()).hexdigest() not in _revoked
     except (ValueError,TypeError):return False
 
 
 async def guard(request):
+    # Buffer only bounded authentication bodies on the event loop. All password,
+    # crypto and SQLite work runs in bounded pools, never the trading worker.
+    raw=b'{}'
+    if request.method=='POST' and (request.url.path=='/api/login' or request.url.path.startswith('/api/security/')):
+        chunks=[];size=0
+        async for chunk in request.stream():
+            size+=len(chunk)
+            if size>65536:return JSONResponse({'detail':'Request too large'},status_code=413)
+            chunks.append(chunk)
+        raw=b''.join(chunks)
+    pool=LOGIN_WORK if request.url.path=='/api/login' else SESSION_WORK
+    try:return await pool.run(_guard,request,raw)
+    except AuthBusy:
+        return JSONResponse({'detail':'Authentication is busy. Please retry shortly.'},status_code=503,headers={'Retry-After':'2'})
+
+
+def _guard(request,raw):
     local=request.url.hostname in ('localhost','127.0.0.1','::1','testserver')
     if not local and request.url.scheme!='https':
         return JSONResponse({'detail':'HTTPS required'},status_code=400)
@@ -88,9 +114,8 @@ async def guard(request):
     if path=='/api/login' and request.method=='POST':
         host=request.client.host if request.client else 'unknown'
         bucket=host+':login'
-        if limited(bucket):return JSONResponse({'detail':'Too many attempts. Try again in 15 minutes.'},status_code=429)
+        if limited(bucket,record=False):return JSONResponse({'detail':'Too many attempts. Try again in 15 minutes.'},status_code=429)
         try:
-            raw=await request.body()
             if len(raw)>65536:return JSONResponse({'detail':'Request too large'},status_code=413)
             import json
             data=json.loads(raw)
@@ -98,11 +123,12 @@ async def guard(request):
             supplied=data.get('password','')
             if not isinstance(supplied,str):raise ValueError('Invalid login')
             if not PASSWORD:raise ValueError('Invalid login')
-            with security_store().edit() as (state,db):
-                security_store().authenticate(state,supplied,data.get('code',''),PASSWORD)
-                verified_revision=state['revision']
-        except (ValueError,AttributeError):return JSONResponse({'detail':'Invalid password, authenticator code, or recovery code. Authenticator codes can be used only once.'},status_code=401)
-        with _lock:_attempts.pop(bucket,None)
+            verified_revision=security_store().login(supplied,data.get('code',''),PASSWORD)
+        except (ValueError,AttributeError):
+            limited(bucket)  # Failed attempts count; concurrent valid logins do not.
+            return JSONResponse({'detail':'Invalid password, authenticator code, or recovery code. Authenticator codes can be used only once.'},status_code=401)
+        # Keep recent failures: a concurrent success must not erase a failure
+        # recorded by another request from the same shared IP.
         return signed_in(local,verified_revision)
     if path.startswith('/api/security/'):
         if not PASSWORD:return JSONResponse({'detail':'Configure a dashboard password first'},status_code=403)
@@ -114,7 +140,6 @@ async def guard(request):
         bucket=host+':'+path
         if request.method=='POST' and limited(bucket):return JSONResponse({'detail':'Too many attempts. Try again in 15 minutes.'},status_code=429)
         try:
-            raw=await request.body() if request.method=='POST' else b'{}'
             if len(raw)>65536:return JSONResponse({'detail':'Request too large'},status_code=413)
             import json
             data=json.loads(raw)

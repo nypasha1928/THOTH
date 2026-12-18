@@ -1,0 +1,118 @@
+{
+  "scope": "isolated auth-only; same source IP; initialized scrypt; no MFA, TLS, proxy, dashboard workload or trading",
+  "workers": 1,
+  "host_cpu_count": 5,
+  "rounds": [
+    {
+      "concurrent_logins": 10,
+      "statuses": {
+        "200": 10
+      },
+      "elapsed_seconds": 0.359,
+      "successful_session_probes": 10,
+      "login_latency": {
+        "p50_ms": 221.2,
+        "p95_ms": 354.4,
+        "max_ms": 354.4
+      },
+      "health_latency": {
+        "p50_ms": 9.3,
+        "p95_ms": 24.8,
+        "max_ms": 24.8
+      },
+      "health_statuses": {
+        "200": 6
+      },
+      "server_peak_rss_kb": 115596
+    },
+    {
+      "concurrent_logins": 100,
+      "statuses": {
+        "200": 100
+      },
+      "elapsed_seconds": 2.755,
+      "successful_session_probes": 100,
+      "login_latency": {
+        "p50_ms": 1466.8,
+        "p95_ms": 2625.5,
+        "max_ms": 2716.2
+      },
+      "health_latency": {
+        "p50_ms": 5.9,
+        "p95_ms": 13.8,
+        "max_ms": 199.9
+      },
+      "health_statuses": {
+        "200": 45
+      },
+      "server_peak_rss_kb": 118256
+    },
+    {
+      "concurrent_logins": 250,
+      "statuses": {
+        "200": 250
+      },
+      "elapsed_seconds": 6.772,
+      "successful_session_probes": 250,
+      "login_latency": {
+        "p50_ms": 3562.4,
+        "p95_ms": 6302.0,
+        "max_ms": 6591.9
+      },
+      "health_latency": {
+        "p50_ms": 6.3,
+        "p95_ms": 14.4,
+        "max_ms": 405.2
+      },
+      "health_statuses": {
+        "200": 110
+      },
+      "server_peak_rss_kb": 123248
+    },
+    {
+      "concurrent_logins": 500,
+      "statuses": {
+        "200": 500
+      },
+      "elapsed_seconds": 14.936,
+      "successful_session_probes": 500,
+      "login_latency": {
+        "p50_ms": 7755.7,
+        "p95_ms": 13697.6,
+        "max_ms": 14339.4
+      },
+      "health_latency": {
+        "p50_ms": 7.5,
+        "p95_ms": 18.7,
+        "max_ms": 1197.3
+      },
+      "health_statuses": {
+        "200": 228
+      },
+      "server_peak_rss_kb": 129440
+    },
+    {
+      "concurrent_logins": 1000,
+      "statuses": {
+        "200": 1000
+      },
+      "elapsed_seconds": 27.308,
+      "successful_session_probes": 1000,
+      "login_latency": {
+        "p50_ms": 14718.7,
+        "p95_ms": 25236.2,
+        "max_ms": 26417.4
+      },
+      "health_latency": {
+        "p50_ms": 5.7,
+        "p95_ms": 18.0,
+        "max_ms": 1752.5
+      },
+      "health_statuses": {
+        "200": 437
+      },
+      "server_peak_rss_kb": 145504
+    }
+  ],
+  "server_cpu_affinity_count": 2
+}
