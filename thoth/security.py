@@ -90,6 +90,21 @@ class SecurityStore:
             with os.fdopen(fd,'wb') as stream:stream.write(Fernet.generate_key());stream.flush();os.fsync(stream.fileno())
         return Fernet(path.read_bytes())
 
+    def login(self,password,code,bootstrap):
+        """Verify expensive password outside the SQLite write transaction.
+
+        Revalidate the credential generation under the write lock before using
+        one-time factors or issuing a session. A concurrent reset cannot mint a
+        cookie for its new revision using the previously verified password.
+        """
+        observed=self.read()
+        if not password_matches(password,observed['password'],bootstrap):raise ValueError('Authentication failed')
+        with self.edit() as (state,db):
+            if any(state[key]!=observed[key] for key in ('revision','password','user_id')):
+                raise ValueError('Security settings changed; sign in again')
+            if state['totp_secret']:self.second_factor(state,code)
+            return state['revision']
+
     def authenticate(self,state,password,code,bootstrap):
         if not password_matches(password,state['password'],bootstrap):raise ValueError('Authentication failed')
         if state['totp_secret']:self.second_factor(state,code)

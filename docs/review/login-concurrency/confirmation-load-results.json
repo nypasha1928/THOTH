@@ -1,0 +1,35 @@
+{
+  "scope": "isolated auth-only; same source IP; initialized scrypt; no MFA, TLS, proxy, dashboard workload or trading",
+  "workers": 1,
+  "host_cpu_count": 5,
+  "rounds": [
+    {
+      "concurrent_logins": 1000,
+      "statuses": {
+        "200": 1000
+      },
+      "elapsed_seconds": 26.468,
+      "successful_session_probes": 1000,
+      "login_latency": {
+        "p50_ms": 13162.8,
+        "p95_ms": 24546.4,
+        "max_ms": 25795.9
+      },
+      "health_latency": {
+        "p50_ms": 5.2,
+        "p95_ms": 15.5,
+        "max_ms": 1556.7
+      },
+      "health_statuses": {
+        "200": 430
+      },
+      "server_peak_rss_kb": 139416
+    }
+  ],
+  "source_sha256": {
+    "thoth/auth.py": "f95ded71492b53058e9e17c5f4b8ce6b3c8a5594035b2f5703acda58e66855f4",
+    "thoth/auth_work.py": "b1096dcec69e982a8cad7ac5da26f55db58950aeb7f58ab81a5b334fd12d287d",
+    "thoth/security.py": "bcebf38b32e888777b3debc371ce3e62d380d6b64faff937c035df5f905b1da7"
+  },
+  "server_cpu_affinity_count": 2
+}
