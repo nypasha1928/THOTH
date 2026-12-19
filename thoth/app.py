@@ -385,6 +385,25 @@ def edit_individual_trailing(symbol: str, edit: PositionTrailingEdit):
     except Exception:raise HTTPException(502,'Position read unavailable; refresh protection and review before retrying') from None
 
 
+from .daily_allowance import DailyAllowanceReset
+
+
+@app.post('/api/live/daily-allowance/preview')
+def daily_allowance_preview():
+    from .daily_allowance import preview
+    try:return preview(live)
+    except ValueError:raise
+    except Exception:raise HTTPException(502,'Account read unavailable; daily allowance was not changed') from None
+
+
+@app.post('/api/live/daily-allowance/reset')
+def daily_allowance_reset(action:DailyAllowanceReset):
+    from .daily_allowance import reset
+    try:return reset(live,action.token)
+    except ValueError:raise
+    except Exception:raise HTTPException(502,'Reset outcome not confirmed; refresh account state before retrying') from None
+
+
 @app.post('/api/live/baseline')
 def exchange_baseline(request: Request):
     return live.establish_baseline()
