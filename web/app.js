@@ -9,7 +9,7 @@ async function refreshQuote(){if(!state||!$('symbol').value)return;const symbol=
 let chartLookback=1000,chartContext=null,historyExhausted=false,historyError='';
 const mode='live';
 let rsiRows=[],orderBlockRows=[],volumeDeltaRows=[],srAnalysis=[],referenceSignalStrategy='sr_breakout';
-let dirty=false,formDraft=null,chartRequest=0,chartLoading=false;
+let dirty=false,formDraft=null,chartRequest=0,chartLoading=false,settingsSaving=false;
 const marketPrice=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:Math.abs(Number(n))<1?Math.min(12,Math.max(6,2-Math.floor(Math.log10(Math.abs(Number(n))||1)))):Math.abs(Number(n))<10?4:2});
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(n||0));
 const fieldIds=['coin_breakeven_enabled','coin_breakeven_trigger_dollars','coin_breakeven_action_dollars','early_max_opposing_wick_pct','early_min_distance_atr','early_max_distance_atr','sma_ob_exit_enabled',...equityTrailingFieldIds,'sr_volume_period','inverse_entry_delay_seconds','inverse_direction_confirmed','coin_pnl_trailing_enabled','coin_pnl_trailing_activation_dollars','coin_pnl_trailing_drop_dollars','pnl_trailing_enabled','pnl_trailing_activation_dollars','pnl_trailing_drop_dollars','take_profit_enabled','take_profit_dollars','sma_7_50_filter_enabled','sma_exit_enabled','trailing_enabled','trailing_activation_pct','trailing_distance_pct','position_value','leverage','stop_dollars','daily_loss_pct','max_positions','consecutive_losses','pause_minutes','pivot_long','pivot_short','sma_length','major','minor','sma_enabled','portfolio_loss_enabled','portfolio_loss_pct','daily_resume_automatic'];
@@ -91,10 +91,10 @@ function renderSettings(){
  renderVolumeDeltaSettings(c.volume_delta||{});
  renderOrderBlockSettings(c.order_block||{});
  $('settingsTitle').textContent='LIVE strategy & risk';
- $('settingsGroup').disabled=tn.entries;
- dirty=false;formDraft={...c,symbols:[...c.symbols],saved_symbol_lists:structuredClone(c.saved_symbol_lists||{main:c.symbols,tradfi:[]}),active_symbol_list:c.active_symbol_list||'main'};renderSymbolLists();renderWatchlist();if(typeof stageCryptoStrengthExitPreset==='function')stageCryptoStrengthExitPreset();
+ $('settingsGroup').disabled=tn.entries||settingsSaving;
+ dirty=false;formDraft={...c,symbols:[...c.symbols],saved_symbol_lists:structuredClone(c.saved_symbol_lists||{main:c.symbols,tradfi:[]}),active_symbol_list:c.active_symbol_list||'main'};renderSymbolLists();renderWatchlist();if(typeof stageCryptoStrengthExitPreset==='function')stageCryptoStrengthExitPreset();syncSettingsSaveButtons();
 }
-function symbolsLocked(){return selectedAccount().entries}
+function symbolsLocked(){return selectedAccount().entries||settingsSaving}
 function matchesSearch(x){return x.selectable&&inActiveSymbolCatalogue(x)&&x.original.toUpperCase().includes($('search').value.trim().toUpperCase())}
 function setDraftSymbols(symbols){if(symbolsLocked())return;const unique=[...new Set(symbols)];if(unique.length>300){$('symbolSaveMessage').textContent='Choose at most 300 symbols in one active list.';renderWatchlist();return}formDraft.symbols=unique;dirty=true;renderWatchlist();renderScope()}
 function renderScope(){
@@ -108,20 +108,21 @@ function syncSymbolLock(){
  const locked=symbolsLocked();
  for(const input of $('coins').querySelectorAll('input'))input.disabled=locked;
  for(const b of $('selectedSymbols').querySelectorAll('button'))b.disabled=locked;
- for(const id of ['clearSymbols','saveSymbols'])$(id).disabled=locked;
+ $('clearSymbols').disabled=locked;
  $('selectVisible').disabled=locked||!watchlist.some(matchesSearch);
  $('selectAllCoins').disabled=locked||!watchlist.some(x=>x.selectable);
  $('onlyChart').disabled=locked||!watchlist.some(x=>x.selectable&&inActiveSymbolCatalogue(x)&&x.symbol===$('symbol').value);
+ syncSettingsSaveButtons();
  $('watchlistLock').textContent=locked?'Pause entries before editing trading symbols. Existing positions remain managed.':'Select symbols, then save. Removing a symbol with an open managed position is blocked by the server.';
 }
 function renderWatchlist(){
  const locked=symbolsLocked();$('coins').replaceChildren();
  const filtered=watchlist.filter(x=>matchesSearch(x)&&(!$('selectedOnly').checked||formDraft.symbols.includes(x.symbol)));
  for(const x of filtered){
- const label=document.createElement('div'),input=document.createElement('input');input.type='checkbox';input.value=x.symbol;input.setAttribute('aria-label','Allow '+x.symbol+' to trade');
+ const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=x.symbol;input.setAttribute('aria-label','Allow '+x.symbol+' to trade');
  input.disabled=locked;input.checked=formDraft.symbols.includes(x.symbol);
  input.onchange=()=>setDraftSymbols(input.checked?[...formDraft.symbols,x.symbol]:formDraft.symbols.filter(s=>s!==x.symbol));
- const chartButton=document.createElement('button');chartButton.type='button';chartButton.textContent=x.symbol;chartButton.setAttribute('aria-label','View '+x.symbol+' chart');chartButton.onclick=()=>openChartSymbol(x.symbol);label.append(input,chartButton);label.className=input.checked?'symbol-choice selected':'symbol-choice';$('coins').append(label);
+ const name=document.createElement('span');name.textContent=x.symbol;label.append(input,name);label.className=input.checked?'symbol-choice selected':'symbol-choice';$('coins').append(label);
  }
  if(!filtered.length){const p=document.createElement('p');p.textContent='No matching symbols';$('coins').append(p)}
  $('selection').textContent=formDraft.symbols.length+' selected'+(dirty?' · Unsaved changes':' · Saved');
@@ -177,7 +178,7 @@ function render(){
  const smaBlocks=Object.keys(tn.sma_exit_blocks||{});$('smaDataStatus').textContent=smaBlocks.length?'SMA exit data: new entries blocked only for '+smaBlocks.join(', ')+'. Other coins remain subject to their own signals and risk checks. Existing Bybit stops stay managed.':'';
  $('execution').replaceChildren();for(const record of tn.execution.filter(r=>!['closed','cancelled','rejected'].includes(r.phase))){const li=document.createElement('li');li.textContent=record.symbol+' · '+record.phase+(record.reason?' · '+record.reason:'');$('execution').append(li)}
  $('baseline').disabled=!(tn.risk.baseline_required&&tn.management);
- $('settingsGroup').disabled=tn.entries;
+ $('settingsGroup').disabled=tn.entries||settingsSaving;
  renderScope();
  syncSymbolLock();
  syncSymbolListLock();
@@ -198,8 +199,30 @@ function renderPnLTrailingStatus(account,settings){
  const description=document.createElement('small');description.textContent=note;panel.append(description);
 }
 function renderTrailingDescription(){const enabled=$('trailing_enabled').checked;for(const id of ['trailing_activation_pct','trailing_distance_pct','trailingBasis','trailingActivationBasis'])$(id).closest('label').hidden=!enabled;$('trailingDescription').textContent=enabled?'Activation uses '+($('trailingActivationBasis').value==='price'?'a favorable mark-price move from entry':'mark-price profit divided by the trade’s original margin')+', excluding fees. Distance uses '+($('trailingBasis').value==='price'?'a percentage of the best observed mark price':'a percentage of the original margin, converted to a fixed price distance')+'. Activation does not guarantee a profitable exit. Applies to new positions. The server samples prices and tightens a verified Bybit stop; during an outage the last confirmed stop stays on Bybit, but does not keep trailing.':'Trailing is off for new positions. Existing positions keep their original trailing settings and dollar stop.';}
-$('settings').oninput=()=>{dirty=true;renderStrategyDescription();renderTrailingDescription()};
-async function saveSettings(){try{const cfg=collect();if(typeof validateCryptoStrengthSymbols==='function')validateCryptoStrengthSymbols(cfg);updateAccount(await api('live/settings','PUT',cfg));if(cfg.symbols.length===1&&watchlist.some(x=>x.selectable&&x.symbol===cfg.symbols[0]))$('symbol').value=cfg.symbols[0];renderSettings();render();message('Settings saved. Existing positions keep their original size and dollar stop.');$('symbolSaveMessage').textContent='Saved trading symbols: '+current().settings.symbols.join(', ');loadChart()}catch(e){message(e.message);$('symbolSaveMessage').textContent=e.message}}
+function settingsSignature(value){
+ if(Array.isArray(value))return '['+value.map(settingsSignature).join(',')+']';
+ if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+settingsSignature(value[k])).join(',')+'}';
+ return JSON.stringify(value);
+}
+function syncSettingsSaveButtons(){
+ if(!formDraft)return;
+ try{dirty=settingsSignature(collect())!==settingsSignature(selectedAccount().config)}catch{dirty=true}
+ const disabled=settingsSaving||selectedAccount().entries||!dirty;
+ const save=$('settings').querySelector('button.primary');
+ save.disabled=disabled;save.textContent=settingsSaving?'Saving…':dirty?'Save settings':'Settings saved';
+ $('saveSymbols').disabled=disabled;$('saveSymbols').textContent=settingsSaving?'Saving…':dirty?'Save selection':'Selection saved';
+}
+$('settings').oninput=()=>{dirty=true;renderStrategyDescription();renderTrailingDescription();syncSettingsSaveButtons()};
+async function saveSettings(){
+ if(settingsSaving)return;syncSettingsSaveButtons();if(!dirty)return;
+ settingsSaving=true;$('settingsGroup').disabled=true;syncSymbolLock();
+ try{const cfg=collect();if(typeof validateCryptoStrengthSymbols==='function')validateCryptoStrengthSymbols(cfg);
+ updateAccount(await api('live/settings','PUT',cfg));renderSettings();render();
+ message('Settings saved. Existing positions keep their original size and dollar stop.');
+ $('symbolSaveMessage').textContent='Saved trading symbols: '+current().settings.symbols.join(', ');
+ }catch(e){message(e.message);$('symbolSaveMessage').textContent=e.message}
+ finally{settingsSaving=false;$('settingsGroup').disabled=selectedAccount().entries;syncSymbolLock()}
+}
 $('settings').onsubmit=e=>{e.preventDefault();saveSettings()};
 $('saveSymbols').onclick=saveSettings;
 $('search').oninput=renderWatchlist;
