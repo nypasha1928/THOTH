@@ -91,7 +91,10 @@ def bootstrap():
             text=text.replace('Confirmed Bybit realized P&amp;L','Simulated realized P&amp;L')
             text=text.replace('Fees and funding follow Bybit’s closed-P&amp;L reporting.','Synthetic fills omit fees, funding, slippage and liquidation; results are development fixtures.')
             text=text.replace('r.live_ready','r.simulation_ready').replace('r.live_entries_armed','r.simulation_entries_armed')
+            if source.name=='app.js':
+                text=re.sub(r"\$\('start'\)\.onclick=async[^\n]*", "$('start').onclick=async()=>{if(dirty){message('Save your settings before starting simulated entries.');location.hash='#settings';showPage();return;}const button=$('start');if(button.disabled)return;button.disabled=true;try{updateAccount(await api('live/activate','POST',{confirmation:'ENABLE SIMULATED ORDERS'}));render();showReadiness();message('Simulated entries enabled. No real orders are available.')}catch(e){message(e.message)}finally{button.disabled=Boolean(lv.entries)}};", text, count=1)
             if source.name=='index.html':
+                text=text.replace('<label>Dedicated USDT-only account<input type="checkbox" id="dedicated"></label>','<input type="checkbox" id="dedicated" hidden>')
                 text=re.sub(r'<title>.*?</title>','<title>THOTH Lab · Simulated trading</title>',text)
                 text=text.replace('Enable SIMULATED orders — SYNTHETIC FUNDS','Enable simulated trading')
                 text=text.replace('then press Enable SIMULATED.','then press Enable simulated trading.')

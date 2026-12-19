@@ -45,7 +45,7 @@ Caddy obtains the public certificate automatically. The internal certificate and
 
 ## Tester workflow
 
-Colleagues use the Lab URL and Lab-only password in a browser. They can choose strategies, change supported settings, save, and enable/pause simulated entries through the native interface. Activation uses confirmation buttons, with no phrase to type. Strategy settings should be changed with new entries paused. Existing protected positions can retain original exit rules when the native keep-open option and checks permit it.
+Colleagues use the Lab URL and Lab-only password in a browser. They can choose strategies, change supported settings, save, and enable/pause simulated entries through the native interface. The persisted simulated balance is visible before activation. Simulated-account acknowledgment is automatic, its checkbox is hidden, and Enable simulated entries starts directly without an account-verification dialog. Site sign-in is unchanged. Strategy settings should be changed with new entries paused. Existing protected positions can retain original exit rules when the native keep-open option and checks permit it.
 
 There is one shared Lab account/settings/history. Changes affect all testers. This is not independent customer accounts or tenant isolation. Native charts and strategy inputs use original public feeds; fills and balances are simulated locally. A public feed failure does not fall back to synthetic prices. A qualifying formation may take time; enabling entries does not promise immediate fills. No public force-order/debug endpoint is added.
 
