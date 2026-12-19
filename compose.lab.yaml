@@ -1,0 +1,46 @@
+# Standalone Lab project; never combine with the live Compose configuration.
+name: thoth-lab
+services:
+  lab:
+    build:
+      context: .
+      dockerfile: deploy/lab/Dockerfile
+    image: thoth-lab:${THOTH_LAB_TAG:-local}
+    command: ["python","-m","uvicorn","thoth.lab:app","--host","0.0.0.0","--port","8080","--workers","1","--proxy-headers","--forwarded-allow-ips","*"]
+    environment:
+      THOTH_LAB_HOST: "${THOTH_LAB_HOST:?Set the Lab hostname}"
+      THOTH_LAB_DATA: /app/lab-data
+      THOTH_LAB_PASSWORD_FILE: /run/secrets/lab_password
+      THOTH_ENABLE_LIVE: "0"
+      THOTH_ALLOW_UNVERIFIED_LIVE: "0"
+    secrets: [lab_password]
+    volumes:
+      - lab-paper:/app/lab-data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    pids_limit: 128
+    mem_limit: 384m
+    cpus: 0.4
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks:
+      lab-edge:
+        aliases: [thoth-lab]
+    healthcheck:
+      test: ["CMD","python","-c","import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=5)); assert d['execution']=='simulated-only' and not d['real_orders_enabled'] and not d['payments_enabled']"]
+      interval: 30s
+      timeout: 8s
+      start_period: 30s
+      retries: 3
+secrets:
+  lab_password:
+    file: "${THOTH_LAB_PASSWORD_PATH:-/etc/thoth-lab/password}"
+volumes:
+  lab-paper:
+networks:
+  lab-edge:
+    name: thoth-lab-edge
+    driver: bridge
