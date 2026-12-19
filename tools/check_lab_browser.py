@@ -22,16 +22,38 @@ with sync_playwright() as p:
  expect(page.locator('#chartStatus')).to_contain_text('Bybit public market data',timeout=20000)
  def request(path,method='GET',body=None):
   return page.evaluate('''async ({path,method,body})=>{const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:body===null?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()}}''',dict(path=path,method=method,body=body))
+ assert request('/api/live')['data']['equity']==250
  h=request('/healthz')['data'];assert h['execution']=='simulated-only' and not h['real_orders_enabled'] and not h['payments_enabled']
  page.goto(BASE+'/#settings');expect(page.locator('#strategyLogic')).to_be_visible()
  count=page.locator('#strategyLogic option').count();assert count==43,count
  page.locator('#strategyLogic').select_option(PROFILE);expect(page.locator('#stop_dollars')).to_have_value('1')
- page.locator('#stop_dollars').fill('.75');page.locator('#max_positions').fill('3');page.locator('#dedicated').check()
- page.locator('#settings button.primary').click()
+ page.locator('#stop_dollars').fill('.75');page.locator('#max_positions').fill('3');expect(page.locator('#dedicated')).not_to_be_visible()
+ if page.locator('#settings button.primary').is_enabled():page.locator('#settings button.primary').click()
  page.wait_for_function("() => typeof lv!=='undefined' && lv.config.strategy==='crypto_ob_strength_1h_volatility5m' && lv.config.stop_dollars===.75")
  page.reload();expect(page.locator('#strategyLogic')).to_have_value(PROFILE);expect(page.locator('#stop_dollars')).to_have_value('0.75')
+ save_button=page.locator('#settings button.primary')
+ expect(save_button).to_be_disabled()
+ expect(page.locator('#saveSymbols')).to_be_disabled()
+ choices=page.locator('#coins label.symbol-choice')
+ choice=choices.first
+ coin=choice.locator('span').inner_text();before_route=page.url;was_selected=choice.locator('input').is_checked()
+ choice.locator('span').click()
+ assert page.get_by_role('checkbox',name='Allow '+coin+' to trade',exact=True).is_checked()!=was_selected
+ assert page.url==before_route
+ expect(save_button).to_be_enabled();expect(page.locator('#saveSymbols')).to_be_enabled()
+ page.locator('#saveSymbols').click()
+ expect(save_button).to_have_text('Settings saved',timeout=20000);expect(save_button).to_be_disabled();expect(page.locator('#saveSymbols')).to_be_disabled()
+ assert (coin in request('/api/live')['data']['config']['symbols'])!=was_selected
+ # A failed save must retain the draft and remain available for retry.
+ page.locator('#stop_dollars').fill('.8')
+ page.route('**/api/live/settings',lambda route:route.fulfill(status=409,json={'detail':'Fixture save rejection'}))
+ save_button.click();expect(page.locator('#message')).to_contain_text('Fixture save rejection')
+ expect(save_button).to_be_enabled();assert request('/api/live')['data']['config']['stop_dollars']==.75
+ page.unroute('**/api/live/settings')
+ save_button.click();expect(save_button).to_have_text('Settings saved',timeout=20000);expect(save_button).to_be_disabled()
+ page.locator('#stop_dollars').fill('.75');save_button.click();expect(save_button).to_have_text('Settings saved',timeout=20000);expect(save_button).to_be_disabled()
  page.screenshot(path=str(OUT/'native-lab-desktop.png'),full_page=True)
- page.goto(BASE+'/#positions');page.locator('#start').click();page.locator('#activateLive').click()
+ page.goto(BASE+'/#positions');page.locator('#start').click();expect(page.locator('#liveDialog')).not_to_be_visible()
  page.wait_for_function('() => lv.entries===true',timeout=20000)
  expect(page.locator('#pause')).to_be_enabled(timeout=15000)
  assert request('/api/live')['data']['entries']
@@ -58,9 +80,9 @@ with sync_playwright() as p:
  assert q.evaluate('document.documentElement.scrollWidth <= innerWidth')
  q.screenshot(path=str(OUT/'native-lab-mobile.png'),full_page=True)
  assert request('/api/logout','POST',{})['status']==200
- assert request('/api/live')['status']==401
+ assert page.request.get(BASE+'/api/live').status==401
  page.goto(BASE+'/');expect(page.locator('#login')).to_be_visible()
  assert not errors,errors
- (OUT/'browser-checks.json').write_text(json.dumps(dict(local_https=True,test_certificate_only=True,native_interface=True,customer_shell=False,public_feed_fixture=True,fed_enabled=True,phone_push_enabled=True,actual_push_delivery_tested=False,profiles=count,secure_cookie=True,settings_save_reload=True,button_only_activation=True,simulated_activation_pause=True,flat_daily_reset=True,second_browser_shared_settings=True,mobile_width=390,logout=True,errors=errors),indent=2)+'\n')
+ (OUT/'browser-checks.json').write_text(json.dumps(dict(local_https=True,test_certificate_only=True,native_interface=True,customer_shell=False,public_feed_fixture=True,fed_enabled=True,phone_push_enabled=True,actual_push_delivery_tested=False,profiles=count,secure_cookie=True,settings_save_reload=True,button_only_activation=True,simulated_activation_pause=True,flat_daily_reset=True,no_account_acknowledgment=True,visible_initial_simulated_balance=True,single_click_coin_selection=True,saved_buttons_dimmed=True,failed_save_retry=True,second_browser_shared_settings=True,mobile_width=390,logout=True,errors=errors),indent=2)+'\n')
  browser.close()
 print('PASS: original THOTH Lab UI, public-feed contract (fixture data), 43 profiles, editable settings, simulated activation, mobile and logout')

@@ -17,6 +17,24 @@ class LabTests(unittest.TestCase):
    env.update(extra or {})
    prefix="from tools.lab_fixtures import install; install()\n"
    return subprocess.run([sys.executable,'-c',prefix+code],env=env,cwd=ROOT,capture_output=True,text=True,timeout=30)
+ def test_simulated_balance_and_activation_need_no_account_acknowledgment(self):
+  p=self.run_lab("""
+from thoth.lab import app
+from fastapi.testclient import TestClient
+c=TestClient(app,base_url='https://lab.example.test')
+assert c.post('/api/login',json={'password':'lab-fixture-password-only'}).status_code==200
+state=c.get('/api/live').json()
+assert state['equity']==250 and state['simulated_balance']==250
+assert not state['entries'] and state['config']['dedicated_account']
+config=dict(state['config'],dedicated_account=False)
+r=c.put('/api/live/settings',json=config);assert r.status_code==200,r.text
+assert r.json()['config']['dedicated_account']
+r=c.post('/api/live/activate',json={'confirmation':'ENABLE SIMULATED ORDERS'})
+assert r.status_code==200,r.text
+assert r.json()['entries'] and not r.json()['real_orders_enabled']
+assert c.post('/api/live/pause').status_code==200
+""")
+  self.assertEqual(p.returncode,0,p.stderr)
  def test_no_native_auth_config_or_execution_flags_accepted(self):
   for key,value in [('THOTH_BYBIT_LIVE_KEY','fixture-forbidden'),('THOTH_DB','/app/data/live.sqlite'),('THOTH_PUBLIC_HOST','app.thothtrade.com'),('THOTH_ENABLE_LIVE','1'),('THOTH_ENABLE_TESTNET','1'),('THOTH_ALLOW_UNVERIFIED_LIVE','1')]:
    with self.subTest(key=key):
