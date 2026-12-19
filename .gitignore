@@ -9,3 +9,6 @@ dist/
 
 # Dashboard authenticator encryption key; never commit.
 data/security.key
+
+.lab-runtime/
+.lab.env*

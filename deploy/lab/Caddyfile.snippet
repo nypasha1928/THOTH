@@ -1,0 +1,14 @@
+# Attach only the existing proxy to thoth-lab-edge before validating/reloading.
+# Append to the existing Caddyfile; preserve both app and review host blocks.
+lab.thothtrade.com {
+    request_body {
+        max_size 128KB
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Frame-Options "DENY"
+        Referrer-Policy "same-origin"
+    }
+    encode zstd gzip
+    reverse_proxy thoth-lab:8080
+}

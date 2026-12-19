@@ -1,0 +1,20 @@
+{
+  "local_https": true,
+  "test_certificate_only": true,
+  "native_interface": true,
+  "customer_shell": false,
+  "public_feed_fixture": true,
+  "fed_enabled": true,
+  "phone_push_enabled": true,
+  "actual_push_delivery_tested": false,
+  "profiles": 43,
+  "secure_cookie": true,
+  "settings_save_reload": true,
+  "button_only_activation": true,
+  "simulated_activation_pause": true,
+  "flat_daily_reset": true,
+  "second_browser_shared_settings": true,
+  "mobile_width": 390,
+  "logout": true,
+  "errors": []
+}
