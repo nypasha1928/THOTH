@@ -72,6 +72,13 @@ def bootstrap():
             return result
     push_notifications.PushNotifications=LabPush
     from . import app as native
+    from .lab_packets import CandlePackets
+    OriginalFeedAdapter=native.FeedAdapter
+    class LabFeedAdapter(OriginalFeedAdapter):
+        def download_buffer(self):return CandlePackets(directory/'market-packets')
+    native.FeedAdapter=LabFeedAdapter
+    from . import testnet_feed
+    testnet_feed.FeedAdapter=LabFeedAdapter
     from fastapi.staticfiles import StaticFiles
     from fastapi.responses import JSONResponse
     assets=directory/'assets';assets.mkdir(exist_ok=True)

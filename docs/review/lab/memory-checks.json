@@ -1,0 +1,56 @@
+{
+  "cache_allocation": {
+    "previous": {
+      "mode": "previous",
+      "requests": 400,
+      "bars_per_request": 1000,
+      "peak_rss_mib": 131.12,
+      "retained_bars": 256000
+    },
+    "bounded": {
+      "mode": "bounded",
+      "requests": 400,
+      "bars_per_request": 1000,
+      "peak_rss_mib": 26.18,
+      "retained_bars": 32000
+    }
+  },
+  "packet_allocation": {
+    "previous": {
+      "mode": "previous",
+      "cycles": 3,
+      "symbols": 293,
+      "bars_per_symbol": 1000,
+      "peak_rss_mib": 219.0
+    },
+    "bounded": {
+      "mode": "bounded",
+      "cycles": 3,
+      "symbols": 293,
+      "bars_per_symbol": 1000,
+      "peak_rss_mib": 31.38
+    }
+  },
+  "full_lab_fixture": {
+    "symbols": 293,
+    "strategy": "sr_sma_7_50",
+    "entries": false,
+    "observed_symbols": 293,
+    "scan_cycles": 3,
+    "chart_reads": 3,
+    "seconds": 143.81,
+    "peak_rss_mib": 124.23,
+    "cache": {
+      "entries": 7,
+      "units": 7000,
+      "max_entries": 64,
+      "max_units": 32000,
+      "inflight": 0
+    },
+    "real_orders_enabled": false
+  },
+  "regression_tests_passed": 935,
+  "configured_server_memory_limit_mib": 384,
+  "cloud_cgroup_enforcement_verified": false,
+  "live_feed_long_term_stability_verified": false
+}

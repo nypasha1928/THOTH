@@ -7,7 +7,7 @@ class LabTests(unittest.TestCase):
  def test_public_feed_does_not_fall_back_to_synthetic_data(self):
   from thoth import lab_market
   from unittest.mock import patch
-  lab_market._rows.cache_clear()
+  lab_market._candles.clear()
   with patch.object(lab_market._PUBLIC,'candles',side_effect=OSError('fixture outage')):
    with self.assertRaises(OSError):lab_market.rows('ETHUSDT','60')
  def run_lab(self,code,extra=None,directory=None):

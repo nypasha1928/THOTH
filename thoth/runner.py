@@ -964,6 +964,11 @@ class Runner:
             pending_first_check=sum(s not in self.confirmation_last_checked for s in armed))
 
     def cycle(self, paced=True):
+        factory=getattr(self.engine,'download_buffer',None)
+        if factory is None or self.confirmation_only:return self._cycle(paced)
+        with factory() as packets:return self._cycle(paced,packets)
+
+    def _cycle(self, paced=True, downloaded_buffer=None):
         if self.confirmation_only:return self.confirmation_cycle()
         scan_started=time.monotonic()
         state = self.engine.snapshot()
@@ -1030,14 +1035,14 @@ class Runner:
                 return {'hourly':hourly,'daily_confirmation':confirmation}
             finally:sample_timings[symbol]=dict(sample_requested_at=started,sample_received_at=time.time())
         with ThreadPoolExecutor(max_workers=4) as pool:
-            if cfg.strategy in (*STAGED_STRATEGIES,'volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit','sr_volume_intrabar','sr_4h_daily_unfiltered','trend_major_pullback_30m_close','trend_major_breakout_30m_close','major_pullback_30m_intrabar','sma_7_50_intrabar','order_block_intrabar','ob_sr_minute_hourly','order_block_sr_intrabar','order_block_sr_1h','order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early'):
+            if downloaded_buffer is not None or cfg.strategy in (*STAGED_STRATEGIES,'volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit','sr_volume_intrabar','sr_4h_daily_unfiltered','trend_major_pullback_30m_close','trend_major_breakout_30m_close','major_pullback_30m_intrabar','sma_7_50_intrabar','order_block_intrabar','ob_sr_minute_hourly','order_block_sr_intrabar','order_block_sr_1h','order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early'):
                 completed=bounded_downloads(pool,symbols,fetch_limited,self.stop_event)
             else:
                 for symbol in symbols:
                     if self.stop_event.is_set(): return
                     futures[pool.submit(fetch_limited, symbol)] = symbol
                 completed=((futures[future],future) for future in as_completed(futures))
-            downloaded = {}
+            downloaded = {} if downloaded_buffer is None else downloaded_buffer
             daily_confirmations = {}
             for symbol,future in completed:
                 if self.stop_event.is_set():return
