@@ -6,6 +6,9 @@ const base=renderStrategyDescription;
 renderStrategyDescription=function(...args){
  const result=base(...args);
  $('strategyLogic').title=$('strategyLogic').selectedOptions[0]?.textContent||'';
+ const combined=$('strategyLogic').value===strategy;
+ $('strategyTf').closest('label').firstChild.textContent=combined?'Signal timeframes':'Strategy timeframe';
+ $('strategyTf').querySelector('[value="60"]').textContent=combined?'OB 1h + SMA 30m':'1 hour';
  if($('strategyLogic').value!==strategy)return result;
  $('strategyDescription').textContent=description;
  $('strategyTf').value='60';$('strategyTf').disabled=true;

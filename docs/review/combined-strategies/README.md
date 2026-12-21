@@ -54,3 +54,11 @@ These checks verify implementation and recovery behavior. They are not a fresh p
 The combined profile was omitted from the frontend `collectOrderBlockSettings` formations-only list. The server correctly persisted `order_block.filter_breaks=false`, while the rendered form collected `true`. Signature comparison therefore marked an unchanged saved form dirty and redirected Enable back to settings. The collector now agrees with the existing server normalization. No execution logic or account data changes.
 
 The browser check now explicitly verifies that saving and reloading leave the form clean, the saved-selection button is disabled, and Enable opens the confirmation dialog without another save. It closes the dialog without activating entries; the existing protected position remains untouched.
+
+## Editable coin choices and one explicit save
+
+The all-50 catalogue now remains independent of the saved selection. Previously a saved subset became the catalogue itself, hiding excluded coins after reload. All supported coins remain available to select again, while a saved subset stays a subset. The load-default button correctly identifies 50 candidates. Both save buttons now say **Save settings & coins** and use the same existing settings transaction. Selecting a subset, clearing a draft or selecting all never saves or enables entries by itself.
+
+The browser check removes SOL through its actual checkbox, edits position value, saves both together, reloads the 49-coin selection, adds SOL back, clears/selects all in the draft and saves through the other settings button. It verifies the old protected position is unchanged, live entries remain paused, and excluded coins remain selectable.
+
+The combined profile labels its settings field **Signal timeframes: OB 1h + SMA 30m**. Both sources run independently at their own closed-bar boundaries. The field does not select a single shared signal timeframe; changing the chart interval is display-only, and the 60-hour schedule controls entry eligibility. Other profiles retain their normal Strategy timeframe label.

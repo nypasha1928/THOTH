@@ -55,6 +55,8 @@ try:
   expect(page.locator('#stop_dollars')).to_have_value('0.5')
   expect(page.locator('#coin_pnl_trailing_activation_dollars')).to_have_value('2')
   expect(page.locator('#strategyDescription')).to_contain_text('60 New York hours/week')
+  expect(page.locator('#strategyTf').locator('..')).to_contain_text('Signal timeframes')
+  expect(page.locator('#strategyTf option:checked')).to_have_text('OB 1h + SMA 30m')
   page.locator('#saveSymbols').click()
   page.wait_for_function("() => document.getElementById('message').textContent.startsWith('Settings saved')")
   assert service.state['config']['strategy']==VOL and service.state['config']['retain_open_positions']
@@ -65,6 +67,31 @@ try:
    page.locator('#saveSymbols').click()
   page.wait_for_function("() => document.getElementById('message').textContent.startsWith('Settings saved')")
   assert service.state['config']['stop_dollars']==.75
+  # An actual checkbox edit and a risk edit are one explicit save.
+  page.get_by_role('checkbox',name='Allow SOLUSDT to trade',exact=True).uncheck()
+  page.locator('#position_value').fill('75')
+  assert 'SOLUSDT' in service.state['config']['symbols'] # draft only
+  expect(page.locator('#saveSymbols')).to_have_text('Save settings & coins')
+  with page.expect_response(lambda response:'/api/live/settings' in response.url and response.request.method=='PUT'):
+   page.locator('#saveSymbols').click()
+  expect(page.locator('#saveSymbols')).to_be_disabled()
+  assert 'SOLUSDT' not in service.state['config']['symbols']
+  assert len(service.state['config']['symbols'])==49
+  assert service.state['config']['position_value']==75
+  page.reload()
+  expect(page.get_by_role('checkbox',name='Allow SOLUSDT to trade',exact=True)).not_to_be_checked()
+  expect(page.locator('#position_value')).to_have_value('75')
+  # Excluded coins remain available to add back; select-all is still draft only.
+  page.get_by_role('checkbox',name='Allow SOLUSDT to trade',exact=True).check()
+  assert len(service.state['config']['symbols'])==49
+  page.locator('#clearSymbols').click()
+  page.locator('#selectAllCoins').click()
+  assert len(page.evaluate('formDraft.symbols'))==50
+  assert len(service.state['config']['symbols'])==49
+  with page.expect_response(lambda response:'/api/live/settings' in response.url and response.request.method=='PUT'):
+   page.locator('#settings button.primary').click()
+  expect(page.locator('#saveSymbols')).to_be_disabled()
+  assert len(service.state['config']['symbols'])==50
   # Saved form must stay clean and Enable must open the confirmation dialog.
   assert page.evaluate('dirty') is False
   expect(page.locator('#saveSymbols')).to_be_disabled()
@@ -91,6 +118,8 @@ try:
   expect(page.locator('#trailingMethod')).to_have_value('dollars')
   page.select_option('#strategyLogic','sr_breakout')
   expect(page.locator('#sma_enabled')).to_be_enabled()
+  expect(page.locator('#strategyTf').locator('..')).to_contain_text('Strategy timeframe')
+  expect(page.locator('#strategyTf option[value="60"]')).to_have_text('1 hour')
   page.select_option('#strategyLogic',VOL)
   expect(page.locator('#stop_dollars')).to_have_value('0.5')
   expect(page.locator('#trailingMethod')).to_have_value('dollars')
@@ -101,7 +130,7 @@ try:
   expect(page.locator('#symbolSaveMessage')).to_contain_text('Save your strategy and trading symbols before activation.')
   assert not errors,errors
   browser.close()
- (OUT/'browser-checks.json').write_text(json.dumps(dict(fake_exchange_only=True,original_application_live_disabled=True,viewports=[1440,390,320],group_and_60h_label=True,editable_defaults_save_reload=True,reselect_defaults_draft_only=True,saved_form_clean=True,enable_opens_confirmation_without_saving_again=True,saved_switch_with_open_position=True,original_strategy_pinned=True,exchange_position_unchanged=True,orders_before=1,orders_after=len(exchange.orders),entries_paused=True,errors=errors),indent=2)+'\n')
+ (OUT/'browser-checks.json').write_text(json.dumps(dict(fake_exchange_only=True,original_application_live_disabled=True,viewports=[1440,390,320],group_and_60h_label=True,editable_defaults_save_reload=True,reselect_defaults_draft_only=True,saved_form_clean=True,individual_coin_edits=True,subset_save_reload=True,deselected_coins_remain_available=True,select_all_draft_only=True,save_settings_and_coins_together=True,combined_timeframe_label=True,enable_opens_confirmation_without_saving_again=True,saved_switch_with_open_position=True,original_strategy_pinned=True,exchange_position_unchanged=True,orders_before=1,orders_after=len(exchange.orders),entries_paused=True,errors=errors),indent=2)+'\n')
  print('PASS: Combined Strategies group, 60h label, editable defaults and protected strategy handover; desktop/mobile; private fake exchange')
 finally:
  server.should_exit=True;thread.join(timeout=10);module.live=original;folder.cleanup()
