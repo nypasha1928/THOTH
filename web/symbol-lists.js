@@ -1,5 +1,5 @@
 // Named saved selections share one account runner. Loading is draft-only until Save.
-function inActiveSymbolCatalogue(item){if(!formDraft)return true;const group=formDraft.active_symbol_list;if(['crypto_ob_candidates','crypto_ob_hours_candidates','crypto_ob_all50_candidates'].includes(group)||group.endsWith('_leaders'))return formDraft.symbols.includes(item.symbol)||(formDraft.saved_symbol_lists[group]||[]).includes(item.symbol);return group==='tradfi'?item.asset_group==='tradfi':item.asset_group!=='tradfi'||(formDraft.saved_symbol_lists.main||[]).includes(item.symbol)}
+function inActiveSymbolCatalogue(item){if(!formDraft)return true;const group=formDraft.active_symbol_list;if(group==='crypto_ob_all50_candidates')return cryptoVolSymbols.includes(item.symbol);if(['crypto_ob_candidates','crypto_ob_hours_candidates','crypto_ob_all50_candidates'].includes(group)||group.endsWith('_leaders'))return formDraft.symbols.includes(item.symbol)||(formDraft.saved_symbol_lists[group]||[]).includes(item.symbol);return group==='tradfi'?item.asset_group==='tradfi':item.asset_group!=='tradfi'||(formDraft.saved_symbol_lists.main||[]).includes(item.symbol)}
 function renderSymbolLists(){
  let box=$('namedSymbolLists');
  if(!box){
@@ -17,7 +17,7 @@ function renderSymbolLists(){
  }
  $('activeSymbolList').value=formDraft.active_symbol_list;syncSymbolListLock();
 }
-function syncSymbolListLock(){if($('activeSymbolList'))$('activeSymbolList').disabled=symbolsLocked();if($('loadMarketLeaders')){$('loadMarketLeaders').hidden=!(formDraft.active_symbol_list.endsWith('_leaders')||['crypto_ob_candidates','crypto_ob_hours_candidates','crypto_ob_all50_candidates'].includes(formDraft.active_symbol_list));$('loadMarketLeaders').textContent=['crypto_ob_candidates','crypto_ob_hours_candidates','crypto_ob_all50_candidates'].includes(formDraft.active_symbol_list)?(formDraft.active_symbol_list==='crypto_ob_hours_candidates'?'Load all 48 strength candidates into draft':'Load all 15 strength candidates into draft'):'Load starter 50 into draft';$('loadMarketLeaders').disabled=symbolsLocked()}}
+function syncSymbolListLock(){if($('activeSymbolList'))$('activeSymbolList').disabled=symbolsLocked();if($('loadMarketLeaders')){$('loadMarketLeaders').hidden=!(formDraft.active_symbol_list.endsWith('_leaders')||['crypto_ob_candidates','crypto_ob_hours_candidates','crypto_ob_all50_candidates'].includes(formDraft.active_symbol_list));$('loadMarketLeaders').textContent=['crypto_ob_candidates','crypto_ob_hours_candidates','crypto_ob_all50_candidates'].includes(formDraft.active_symbol_list)?(formDraft.active_symbol_list==='crypto_ob_all50_candidates'?'Load all 50 strength candidates into draft':formDraft.active_symbol_list==='crypto_ob_hours_candidates'?'Load all 48 strength candidates into draft':'Load all 15 strength candidates into draft'):'Load starter 50 into draft';$('loadMarketLeaders').disabled=symbolsLocked()}}
 
 async function loadMarketLeaderDraft(){
  if(symbolsLocked())return;

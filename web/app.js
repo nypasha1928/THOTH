@@ -113,7 +113,7 @@ function syncSymbolLock(){
  $('selectAllCoins').disabled=locked||!watchlist.some(x=>x.selectable);
  $('onlyChart').disabled=locked||!watchlist.some(x=>x.selectable&&inActiveSymbolCatalogue(x)&&x.symbol===$('symbol').value);
  syncSettingsSaveButtons();
- $('watchlistLock').textContent=locked?'Pause entries before editing trading symbols. Existing positions remain managed.':'Select symbols, then save. Removing a symbol with an open managed position is blocked by the server.';
+ $('watchlistLock').textContent=locked?'Pause entries before editing trading symbols. Existing positions remain managed.':'Choose supported coins individually or select all, edit your settings, then Save settings & coins to apply both. Defaults remain editable. Removing a symbol with an open managed position may require retaining its original strategy.';
 }
 function renderWatchlist(){
  const locked=symbolsLocked();$('coins').replaceChildren();
@@ -209,8 +209,8 @@ function syncSettingsSaveButtons(){
  try{dirty=settingsSignature(collect())!==settingsSignature(selectedAccount().config)}catch{dirty=true}
  const disabled=settingsSaving||selectedAccount().entries||!dirty;
  const save=$('settings').querySelector('button.primary');
- save.disabled=disabled;save.textContent=settingsSaving?'Saving…':dirty?'Save settings':'Settings saved';
- $('saveSymbols').disabled=disabled;$('saveSymbols').textContent=settingsSaving?'Saving…':dirty?'Save selection':'Selection saved';
+ save.disabled=disabled;save.textContent=settingsSaving?'Saving…':dirty?'Save settings & coins':'Settings & coins saved';
+ $('saveSymbols').disabled=disabled;$('saveSymbols').textContent=settingsSaving?'Saving…':dirty?'Save settings & coins':'Settings & coins saved';
 }
 $('settings').oninput=()=>{dirty=true;renderStrategyDescription();renderTrailingDescription();syncSettingsSaveButtons()};
 async function saveSettings(){

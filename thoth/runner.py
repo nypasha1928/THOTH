@@ -963,6 +963,60 @@ class Runner:
             max_check_age_seconds=max(ages.values(),default=0),stale_symbols=[s for s,age in ages.items() if age>300],
             pending_first_check=sum(s not in self.confirmation_last_checked for s in armed))
 
+    def combined_cycle(self, cfg, state, paced=True):
+        from .combined_ob_sma import observation, NAME
+        from .crypto_ob_all50 import STRATEGY as OB
+        # Native OB checkpoints stay source-specific; SMA uses the full 201-bar
+        # causal window. Both sources must be healthy before admitting a coin.
+        child = Settings(**{**cfg.model_dump(), 'strategy':OB, 'timeframe':'60'})
+        symbols=list(dict.fromkeys([*cfg.symbols, *(p['symbol'] for p in state['positions'] if not p.get('retained'))]))
+        observations, statuses = {}, {}
+        request_lock=threading.Lock(); next_request=[time.monotonic()]
+        def limited(symbol,interval):
+            if paced:
+                with request_lock:
+                    slot=max(time.monotonic(),next_request[0]);next_request[0]=slot+.125
+                if self.stop_event.wait(max(0,slot-time.monotonic())):raise ValueError('Worker stopping')
+            return self.fetch(symbol,interval)
+        def fetch_pair(symbol):
+            results=[]
+            for interval in ('60','30'):
+                try:results.append(limited(symbol,interval))
+                except Exception as exc:results.append(exc)
+            return results
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for symbol,future in bounded_downloads(pool,symbols,fetch_pair,self.stop_event):
+                try:
+                    sources=future.result(); now=time.time(); ob=None; half=[];errors={}
+                    for raw,interval,duration in zip(sources,('60','30'),(3600,1800)):
+                        try:
+                            if isinstance(raw,Exception):raise raw
+                            if not raw or not raw[-1]['time'] <= now < raw[-1]['time']+duration+10:
+                                raise ValueError('Stale or future combined market data')
+                            rows=self.history(symbol,interval,raw)
+                            if interval=='60':
+                                result,count=self.analysis(symbol,child,rows,now,latest_only=True)
+                                if not result or count<14:raise ValueError('OB history is warming up')
+                                ob=result[-1]
+                            else:half=rows
+                        except Exception as exc:errors[interval]=str(exc)[:240]
+                    packet=observation(symbol,ob,half,now)
+                    packet['source_errors'].update(errors)
+                    packet['combined_block_entries']=bool(packet['source_errors'])
+                    observations[symbol]=packet
+                    statuses[symbol]=dict(status='degraded' if packet['source_errors'] else 'ok',
+                                          bar=packet['time'],source_errors=packet['source_errors'])
+                except Exception as exc:
+                    statuses[symbol]=dict(status='error',message=str(exc)[:240])
+        held={p['symbol'] for p in state['positions'] if not p.get('retained')}
+        if any(statuses.get(symbol,{}).get('status')!='ok' for symbol in held):
+            # Healthy source-owned exits still run while held-source errors
+            # block account-wide new admissions.
+            for packet in observations.values():packet['combined_block_entries']=True
+        self.engine.market_cycle(cfg.model_dump(),observations)
+        self.health=dict(status='ok' if len(observations)==len(symbols) and all(v['status']=='ok' for v in statuses.values()) else 'degraded',
+                         symbols=statuses,last_cycle=time.time(),note=NAME+'; source-owned close-only exits all week')
+
     def cycle(self, paced=True):
         if self.confirmation_only:return self.confirmation_cycle()
         scan_started=time.monotonic()
@@ -971,6 +1025,7 @@ class Runner:
         if not cfg.automatic_paper:
             self.health = {'status': 'disabled', 'symbols': {}, 'last_cycle': time.time()}
             return
+        if cfg.strategy=='combined_ob1h_sma50200_30m':return self.combined_cycle(cfg,state,paced)
         # Paused entries still require position management; no unnecessary network when empty.
         symbols = cfg.symbols if state['status'] == 'running' else [p['symbol'] for p in state['positions']]
         from .tradfi import EXCLUDED_SYMBOLS

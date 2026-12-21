@@ -1,0 +1,12 @@
+{
+  "base_commit": "7c030bf09dcda33c31ced2289eadda312027349b",
+  "full_regression_tests": 942,
+  "full_regression_status": "passed",
+  "focused_final_tests": 21,
+  "focused_final_status": "passed",
+  "retained_management_tests": 13,
+  "retained_management_status": "passed",
+  "exchange_transport": "in-process fixture only",
+  "production_accessed": false,
+  "deployed": false
+}
