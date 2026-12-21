@@ -48,3 +48,9 @@ All exchange interaction in the checks uses an in-process fake exchange. Real ex
 - Browser evidence: [JSON](browser-checks.json), [desktop settings](desktop-settings.png), [desktop positions](desktop-positions.png), [mobile settings](mobile-settings.png).
 
 These checks verify implementation and recovery behavior. They are not a fresh profitability test, a real-exchange fill test or a guarantee of matching historical results. Fees, slippage, funding, exchange limits and saved account protections affect realized behavior. Production deployment, entry activation and any changes to THOTH-customer or the running Lab/Review sites are outside this review change.
+
+## Save → Enable feedback correction
+
+The combined profile was omitted from the frontend `collectOrderBlockSettings` formations-only list. The server correctly persisted `order_block.filter_breaks=false`, while the rendered form collected `true`. Signature comparison therefore marked an unchanged saved form dirty and redirected Enable back to settings. The collector now agrees with the existing server normalization. No execution logic or account data changes.
+
+The browser check now explicitly verifies that saving and reloading leave the form clean, the saved-selection button is disabled, and Enable opens the confirmation dialog without another save. It closes the dialog without activating entries; the existing protected position remains untouched.

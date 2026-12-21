@@ -65,6 +65,13 @@ try:
    page.locator('#saveSymbols').click()
   page.wait_for_function("() => document.getElementById('message').textContent.startsWith('Settings saved')")
   assert service.state['config']['stop_dollars']==.75
+  # Saved form must stay clean and Enable must open the confirmation dialog.
+  assert page.evaluate('dirty') is False
+  expect(page.locator('#saveSymbols')).to_be_disabled()
+  page.locator('#start').click()
+  expect(page.locator('#liveDialog')).to_be_visible()
+  page.evaluate("document.getElementById('liveDialog').close()")
+  assert not service.state['entries'] # opening the dialog never activates orders
   assert service.state['owned']['ETHUSDT']['stop_dollars']==owner['stop_dollars']
   assert service.state['owned']['ETHUSDT']['link']==owner['link']
   assert service.state['owned']['ETHUSDT']['management_config']['strategy']==ALL
@@ -79,6 +86,8 @@ try:
   page.set_viewport_size({'width':320,'height':740})
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
   page.reload();expect(page.locator('#stop_dollars')).to_have_value('0.75')
+  assert page.evaluate('dirty') is False
+  expect(page.locator('#saveSymbols')).to_be_disabled()
   expect(page.locator('#trailingMethod')).to_have_value('dollars')
   page.select_option('#strategyLogic','sr_breakout')
   expect(page.locator('#sma_enabled')).to_be_enabled()
@@ -86,9 +95,13 @@ try:
   expect(page.locator('#stop_dollars')).to_have_value('0.5')
   expect(page.locator('#trailingMethod')).to_have_value('dollars')
   assert service.state['config']['stop_dollars']==.75 # reselection is draft only
+  assert page.evaluate('dirty') is True
+  page.locator('#start').click()
+  expect(page.locator('#liveDialog')).not_to_be_visible()
+  expect(page.locator('#symbolSaveMessage')).to_contain_text('Save your strategy and trading symbols before activation.')
   assert not errors,errors
   browser.close()
- (OUT/'browser-checks.json').write_text(json.dumps(dict(fake_exchange_only=True,original_application_live_disabled=True,viewports=[1440,390,320],group_and_60h_label=True,editable_defaults_save_reload=True,reselect_defaults_draft_only=True,saved_switch_with_open_position=True,original_strategy_pinned=True,exchange_position_unchanged=True,orders_before=1,orders_after=len(exchange.orders),entries_paused=True,errors=errors),indent=2)+'\n')
+ (OUT/'browser-checks.json').write_text(json.dumps(dict(fake_exchange_only=True,original_application_live_disabled=True,viewports=[1440,390,320],group_and_60h_label=True,editable_defaults_save_reload=True,reselect_defaults_draft_only=True,saved_form_clean=True,enable_opens_confirmation_without_saving_again=True,saved_switch_with_open_position=True,original_strategy_pinned=True,exchange_position_unchanged=True,orders_before=1,orders_after=len(exchange.orders),entries_paused=True,errors=errors),indent=2)+'\n')
  print('PASS: Combined Strategies group, 60h label, editable defaults and protected strategy handover; desktop/mobile; private fake exchange')
 finally:
  server.should_exit=True;thread.join(timeout=10);module.live=original;folder.cleanup()

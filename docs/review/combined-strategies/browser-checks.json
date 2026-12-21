@@ -9,6 +9,8 @@
   "group_and_60h_label": true,
   "editable_defaults_save_reload": true,
   "reselect_defaults_draft_only": true,
+  "saved_form_clean": true,
+  "enable_opens_confirmation_without_saving_again": true,
   "saved_switch_with_open_position": true,
   "original_strategy_pinned": true,
   "exchange_position_unchanged": true,
