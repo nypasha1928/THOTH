@@ -18,7 +18,7 @@ function renderEntryScheduleStatus(account){
  else if(s.flatten_pending)node.textContent='Scheduled daily cutoff exit in progress · New entries blocked until all positions are confirmed flat and settlement completes.';
  else if(!s.applies)node.textContent='Trading windows do not apply to the selected list · scope: '+s.scope;
  else if(s.blocked)node.textContent=s.reason+(s.next_open_at?' · No new entries until '+new Date(s.next_open_at*1000).toLocaleString('en-US',{timeZone:'America/New_York',timeZoneName:'short'}):' · No reopening under the saved windows; review Settings')+' · Stops, trailing and exits continue.';
- else node.textContent='Trading windows OPEN · New entries still require activation, a fresh strategy signal and all risk checks.';
+ else node.textContent=(s.combined_60_hours?'Combined Strategies · 60 hours/week · New York entry window OPEN':'Trading windows OPEN')+' · New entries still require activation, a fresh strategy signal and all risk checks.';
  if(lastScheduleBlocked!==null&&lastScheduleBlocked!==Boolean(s?.blocked))showReadiness();
  lastScheduleBlocked=Boolean(s?.blocked);
 }

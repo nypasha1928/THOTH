@@ -1,0 +1,19 @@
+{
+  "fake_exchange_only": true,
+  "original_application_live_disabled": true,
+  "viewports": [
+    1440,
+    390,
+    320
+  ],
+  "group_and_60h_label": true,
+  "editable_defaults_save_reload": true,
+  "reselect_defaults_draft_only": true,
+  "saved_switch_with_open_position": true,
+  "original_strategy_pinned": true,
+  "exchange_position_unchanged": true,
+  "orders_before": 1,
+  "orders_after": 1,
+  "entries_paused": true,
+  "errors": []
+}

@@ -1,0 +1,137 @@
+"""One shared account book; source ownership is immutable until a position settles."""
+from math import fsum, isfinite
+from .crypto_ob_all50 import THRESHOLDS, validate_entry as ob_entry, validate_exit as ob_exit
+from .ob_volatility import schedule_block as _schedule_block
+
+def schedule_block(now):
+    return 'Outside the 60-hour New York combined-strategy entry schedule' if _schedule_block(now) else None
+
+STRATEGY = 'combined_ob1h_sma50200_30m'
+NAME = 'OB Strength 1h + SMA 50/200 30m · 60 Hours/Week'
+POLICY = dict(version=1, strategy=STRATEGY, ob_timeframe='60', sma_timeframe='30',
+              fast=50, slow=200, entry_hours=60, timezone='America/New_York',
+              thresholds=THRESHOLDS, opposite_ratio='32/33', ownership='entry source',
+              conflicts='skip', agreement='OB priority', allocation='shared', opposite_action='close_only')
+DEFAULTS = dict(position_value=50, max_positions=10, stop_dollars=.5,
+                coin_pnl_trailing_enabled=True, coin_pnl_trailing_activation_dollars=2,
+                coin_pnl_trailing_drop_dollars=.1, pnl_trailing_enabled=False,
+                coin_breakeven_enabled=False, take_profit_enabled=False, trailing_enabled=False,
+                retain_open_positions=True)
+
+
+def apply_preset(cfg):
+    if cfg.strategy != STRATEGY or cfg.combined_ob_sma_preset_applied:
+        return cfg
+    return type(cfg)(**{**cfg.model_dump(), **DEFAULTS, 'combined_ob_sma_preset_applied': True})
+
+
+def sma_signal(rows, now):
+    """Strict closed-bar cross; a touch/equality is not a cross. No forming data."""
+    expected = int(now)//1800*1800-1800
+    closed = [r for r in rows if r['time']+1800 <= now]
+    if len(closed) < 201 or closed[-1]['time'] != expected:
+        raise ValueError('Latest 201 CLOSED30m candles required for SMA50/200')
+    tail = closed[-201:]
+    if any(b['time']-a['time'] != 1800 for a,b in zip(tail,tail[1:])):
+        raise ValueError('Consecutive CLOSED30m candles required')
+    closes = [float(r['close']) for r in tail]
+    if any(not isfinite(c) or c <= 0 for c in closes):
+        raise ValueError('Invalid SMA close')
+    before = fsum(closes[-51:-1])/50-fsum(closes[:-1])/200
+    after = fsum(closes[-50:])/50-fsum(closes[-200:])/200
+    side = 'Long' if before < 0 < after else 'Short' if before > 0 > after else None
+    return dict(component='SMA', side=side, timeframe='30', signal_bar=expected,
+                closed_at=expected+1800, closes=closes)
+
+
+def observation(symbol, ob, rows, now):
+    boundary=int(now)//1800*1800
+    candidates={};errors={}
+    if ob is not None:
+        evidence=ob['crypto_ob_strength']
+        if evidence['closed_at']==int(now)//3600*3600:
+            candidates['OB']=dict(side=ob['signal'],
+                entry_context={'combined':dict(component='OB',closed_at=evidence['closed_at'],strategy=STRATEGY,symbol=evidence['symbol']),
+                               'crypto_ob_strength':evidence})
+        else:errors['OB']='Latest CLOSED1h OB evidence unavailable'
+    else:errors['OB']='Hourly source unavailable'
+    try:
+        sma={**sma_signal(rows,now),'strategy':STRATEGY,'symbol':symbol}
+        candidates['SMA']=dict(side=sma['side'],entry_context={'combined':sma})
+    except (ValueError,TypeError,KeyError) as exc:errors['SMA']=str(exc)
+    if not candidates:raise ValueError('Both combined-strategy sources unavailable')
+    return dict(time=boundary,mark=rows[-1]['close'] if rows else ob['close'],signal=None,
+                combined_candidates=candidates,combined_block_entries=bool(errors),source_errors=errors)
+
+
+def validate(symbol, side, context, now, *, exit=False):
+    source = (context or {}).get('combined') or {}
+    if (source.get('component') not in ('OB','SMA') or side not in ('Long','Short')
+            or source.get('strategy')!=STRATEGY or source.get('symbol')!=symbol):
+        raise ValueError('Combined strategy source evidence required')
+    duration=3600 if source['component']=='OB' else 1800
+    expected=int(now)//(duration if exit else 1800)*(duration if exit else 1800)
+    if source.get('closed_at') != expected or not 0 <= now-source['closed_at'] <= (duration if exit else 90):
+        raise ValueError('Combined strategy decision expired')
+    if source['component'] == 'OB':
+        return (ob_exit if exit else ob_entry)(symbol,side,context,now)
+    closes = source.get('closes', [])
+    if len(closes) != 201 or source.get('timeframe') != '30' or source.get('signal_bar') != source['closed_at']-1800:
+        raise ValueError('SMA50/200 CLOSED30m evidence required')
+    calculated = sma_signal([dict(time=source['closed_at']-(201-i)*1800, close=c)
+                             for i,c in enumerate(closes)],now)
+    if calculated['side'] != side or source.get('side') != side:
+        raise ValueError('No matching CLOSED30m SMA50/200 cross')
+    return source
+
+
+def select(symbol, packet, owner, now):
+    """Choose exits by owner; flat conflicts skip, same-side agreement belongs to OB."""
+    candidates = packet.get('combined_candidates') or {}
+    eligible = {}
+    for component in ('OB','SMA'):
+        item = candidates.get(component) or {}
+        if owner and (owner.get('combined') or {}).get('component') != component:
+            continue
+        try:
+            validate(symbol,item.get('side'),item.get('entry_context'),now,exit=bool(owner))
+        except (ValueError,TypeError,KeyError):
+            continue
+        eligible[component] = item
+    chosen = None
+    if owner:
+        chosen = next(iter(eligible.values()),None)
+    elif not packet.get('combined_block_entries') and not schedule_block(now):
+        sides = {item['side'] for item in eligible.values()}
+        if len(sides) == 1:
+            chosen = eligible.get('OB') or eligible.get('SMA')
+    return {**packet,'signal':chosen['side'] if chosen else None,
+            'entry_context':chosen.get('entry_context') if chosen else None}
+
+
+def ordered(observations, owned, now, symbols):
+    packets = {s:select(s,p,owned.get(s),now) for s,p in observations.items()}
+    rank = {s:i for i,s in enumerate(symbols)}
+    return dict(sorted(packets.items(),key=lambda item:(
+        0 if item[0] in owned else 1 if (item[1].get('entry_context') or {}).get('combined',{}).get('component')=='OB' else 2,
+        rank.get(item[0],len(rank)), item[0])))
+
+
+def reference(rows, symbol, interval, now):
+    """Single-source chart references; never a reconstructed portfolio/backtest."""
+    from .crypto_ob_all50 import StrengthState
+    from .timeframes import interval_seconds
+    duration=interval_seconds(interval)
+    closed=[r for r in rows if r['time']+duration<=now]
+    if interval=='60' and symbol in THRESHOLDS:
+        state=StrengthState(symbol)
+        return [{**state.step(r),'combined_reference':'OB; reference only'} for r in closed]
+    result=[]
+    for i,row in enumerate(closed):
+        side=None
+        if interval=='30' and i>=200:
+            side=sma_signal(closed[i-200:i+1],row['time']+1800)['side']
+        result.append(dict(time=row['time'],close=row['close'],levels={},sma=None,
+                           signal=side,conflict=False,entry_sources=['combined:SMA'] if side else [],
+                           combined_reference='SMA50/200; reference only' if interval=='30' else 'Chart only; no source signals'))
+    return result
