@@ -1,0 +1,21 @@
+{
+  "arrays_sha256": "24d0db612a96ab4feb747a8cb006dea4a0213ebe7beaf9d68e35c9c2069c6bd1",
+  "structure": {
+    "symbols": 50,
+    "source_bars": 140700,
+    "choch_events": 4641,
+    "structure_and_retest_parity": true
+  },
+  "sma": {
+    "symbols": 50,
+    "timeframes_minutes": [
+      15,
+      30
+    ],
+    "source_decisions": 402100,
+    "crosses_with_full_trend_history": 2343,
+    "sma_alignment_parity": true
+  },
+  "scope": "Implementation equivalence to archived research. Entry profitability studies restricted to selected 60 hours/week; no new all-week profitability test.",
+  "real_orders": false
+}

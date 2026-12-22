@@ -1025,6 +1025,9 @@ class Runner:
         if not cfg.automatic_paper:
             self.health = {'status': 'disabled', 'symbols': {}, 'last_cycle': time.time()}
             return
+        if cfg.strategy in ('combined_sma_trend_30m','combined_sma_trend_15m','combined_sweep_choch_30m'):
+            from .entry_profile_runner import cycle
+            return cycle(self,cfg,state,paced)
         if cfg.strategy=='combined_ob1h_sma50200_30m':return self.combined_cycle(cfg,state,paced)
         # Paused entries still require position management; no unnecessary network when empty.
         symbols = cfg.symbols if state['status'] == 'running' else [p['symbol'] for p in state['positions']]

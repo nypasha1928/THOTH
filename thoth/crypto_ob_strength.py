@@ -64,6 +64,8 @@ def apply_exit_preset(cfg):
     Once saved, trailing controls remain editable and later saves preserve them.
     Existing owner stops are not rewritten and no entry permission is changed.
     """
+    from .entry_profiles import STRATEGIES as ENTRY_PROFILES,apply_preset as entry_preset
+    if cfg.strategy in ENTRY_PROFILES:return entry_preset(cfg)
     from .combined_ob_sma import STRATEGY as COMBINED, apply_preset as combined_preset
     if cfg.strategy==COMBINED:return combined_preset(cfg)
     from .ob_volatility import STRATEGY as VOL,apply_preset as vol_preset
