@@ -5,7 +5,6 @@ const profiles={
  combined_sma_trend_15m:{tf:'15',name:'SMA cross + Trend Alignment'},
  combined_sweep_choch_30m:{tf:'30',name:'Sweep → CHoCH → Retest'}
 };
-if(!$('strategyTf').querySelector('[value="15"]')){const option=document.createElement('option');option.value='15';option.textContent='15 minutes';$('strategyTf').insertBefore(option,$('strategyTf').querySelector('[value="30"]'));}
 const clocks={'5':['1','15'],'15':['3','60'],'30':['5','60'],'60':['15','240'],'240':['60','D']};
 const active=()=>profiles[$('strategyLogic').value];
 const signalDefaults={fast:50,slow:200,trend:200,pivot_bars:3,sweep_bars:6,expiry_bars:8,schedule_enabled:true};
@@ -33,6 +32,7 @@ function sync(){
  }
  const signal=sweep?'CLOSED '+pretty(tf)+' structure, then CLOSED '+pretty(clock[0])+' rejection retest. '+p.pivot_bars+' left/right pivot bars, prior '+p.sweep_bars+'-bar sweep, '+p.expiry_bars+'-bar setup expiry. Opposite confirmed CHoCH closes only.':'CLOSED '+pretty(tf)+' SMA'+p.fast+'/'+p.slow+' cross with CLOSED '+pretty(clock[1])+' price direction and SMA'+p.trend+' slope alignment. Opposite setup-timeframe cross closes only, independently of alignment.';
  $('strategyDescription').textContent='Experimental · '+signal+' '+(p.schedule_enabled?'60 New York entry hours/week by default: Wed/Thu all day; Mon/Tue/Fri 16:00–16:59 and 21:00–21:59; Sat/Sun 04:00–04:59, 08:00–08:59 and 23:00–23:59.':'Custom: the 60-hour profile gate is OFF; saved account windows still apply.')+' Existing exits remain active outside entry hours. Default $50 notional / 10 positions / $0.50 gross stop / $2 activation and $0.10 giveback trailing. Parameters, clocks, risk and supported coins are editable. Custom settings are not covered by the default research results. Saving never enables trading; protected existing positions keep their original exits.';
+ if($('openEntryProfileChart'))$('openEntryProfileChart').textContent='Open '+pretty(tf)+' setup chart';
  if($('profileClocks'))$('profileClocks').textContent='Signal clocks: '+pretty(tf)+(sweep?' structure + '+pretty(clock[0])+' retest':' crossover + '+pretty(clock[1])+' trend')+'. Chart interval is display only.';
 }
 function panel(){
@@ -45,6 +45,7 @@ function panel(){
  for(const [key,label,min,max]of [['fast','Fast SMA period',2,499],['slow','Slow SMA period',3,500],['trend','Higher-timeframe SMA period',2,500],['pivot_bars','Confirmed pivot bars on each side',1,10],['sweep_bars','Prior sweep lookback (setup bars)',1,30],['expiry_bars','Setup expiry (setup bars)',1,64]])group.append(field(label,'profile_'+key,p[key],'number',{min:String(min),max:String(max),step:'1'}));
  group.append(field('Use the 60-hour New York entry schedule','profile_schedule_enabled',p.schedule_enabled,'checkbox'));
  const button=document.createElement('button');button.type='button';button.id='restoreEntryProfile';button.textContent='Restore this profile’s defaults';button.disabled=symbolsLocked();button.onclick=loadDefaults;group.append(button);
+ const chartButton=document.createElement('button');chartButton.type='button';chartButton.id='openEntryProfileChart';chartButton.onclick=()=>{$('tf').value=$('strategyTf').value;location.hash='chart';loadChart();};group.append(chartButton);
  $('fields').prepend(group);sync();
 }
 function loadDefaults(){

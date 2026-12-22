@@ -46,6 +46,8 @@ When changing strategy, setup timeframe or signal parameters, the existing hando
 
 The execution journal stores the entry proof, originating setup identity and original configuration. Re-adoption after a restart preserves ownership and protection settings. The bounded structure checkpoint is persisted separately in the existing candle database, including retained namespaces. No schema migration or new service is required. The legacy automatic-paper Engine rejects these multi-clock profiles; the production/testnet supervisor and Lab's simulated exchange adapter use their two-clock runner.
 
+The Chart page offers 15m candles, and strategy settings include a permanent 15-minute setup option. Each new profile also offers **Open setup chart**, which opens the current draft setup interval without saving settings or enabling trading.
+
 Chart arrows show **source references**, not proof of a trade: a single chart does not reconstruct the higher-clock permission or retest stream. The chart interval does not change saved execution clocks.
 
 ## Evidence and limits

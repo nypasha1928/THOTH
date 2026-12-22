@@ -64,6 +64,13 @@ try:
    assert service.state['config']['strategy']==strategy
    expect(page.locator('#saveSymbols')).to_be_disabled()
    assert page.evaluate('dirty') is False
+   expect(page.locator('#openEntryProfileChart')).to_have_text('Open '+tf+'m setup chart')
+   page.locator('#openEntryProfileChart').click()
+   expect(page.locator('#tf')).to_have_value(tf)
+   page.wait_for_function("() => chartRows.length > 0")
+   assert page.evaluate('chartRows[1].time-chartRows[0].time')==int(tf)*60
+   assert service.state['config']['timeframe']==tf and not service.state['entries']
+   page.goto(f'http://127.0.0.1:{port}/#settings')
    page.locator('#stop_dollars').fill('0.75')
    page.get_by_role('checkbox',name='Allow SOLUSDT to trade',exact=True).uncheck()
    key='pivot_bars' if 'sweep' in strategy else 'fast'
@@ -99,7 +106,7 @@ try:
   expect(page.locator('#strategyTf option:checked')).to_have_text('OB 1h + SMA 30m')
   assert not errors,errors
   browser.close()
- (OUT/'browser-checks.json').write_text(json.dumps(dict(profiles=3,viewports=[1440,390,320],editable_defaults=True,atomic_coin_and_settings_save=True,reload_persistence=True,restore_defaults_draft_only=True,original_position_unchanged=True,real_orders=False,errors=errors),indent=2)+'\n')
+ (OUT/'browser-checks.json').write_text(json.dumps(dict(profiles=3,viewports=[1440,390,320],setup_chart_shortcut=True,editable_defaults=True,atomic_coin_and_settings_save=True,reload_persistence=True,restore_defaults_draft_only=True,original_position_unchanged=True,real_orders=False,errors=errors),indent=2)+'\n')
  print('PASS: three editable profiles; atomic save/reload; preserved position; desktop/mobile')
 finally:
  server.should_exit=True;thread.join(timeout=10);module.live=original;folder.cleanup()
