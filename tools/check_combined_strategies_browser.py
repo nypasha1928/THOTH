@@ -50,7 +50,7 @@ try:
   page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(f'http://127.0.0.1:{port}/#settings');page.wait_for_selector('#retainOpenPositions')
   page.select_option('#strategyLogic',VOL)
-  expect(page.locator('#strategyLogic optgroup[label="Combined Strategies"] option')).to_have_text('OB Strength 1h + SMA 50/200 30m · 60 Hours/Week')
+  expect(page.locator('#strategyLogic optgroup[label="Combined Strategies"] option[value="combined_ob1h_sma50200_30m"]')).to_have_text('OB Strength 1h + SMA 50/200 30m · 60 Hours/Week')
   expect(page.locator('#retainOpenPositions')).to_be_checked()
   expect(page.locator('#stop_dollars')).to_have_value('0.5')
   expect(page.locator('#coin_pnl_trailing_activation_dollars')).to_have_value('2')

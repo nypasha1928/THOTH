@@ -53,6 +53,9 @@ def evaluate(rows, cfg, now=None, *, symbol=None):
             raise ValueError('Invalid candle price')
         if not (r['low'] <= min(r['open'],r['close']) <= max(r['open'],r['close']) <= r['high']):
             raise ValueError('Invalid candle range')
+    if cfg.strategy in ('combined_sma_trend_30m','combined_sma_trend_15m','combined_sweep_choch_30m'):
+        from .entry_profiles import reference
+        return reference(cfg,rows,cfg.timeframe,now)
     if cfg.strategy=='combined_ob1h_sma50200_30m':
         from .combined_ob_sma import reference
         if symbol is None:raise ValueError('Combined strategy chart reference requires symbol')

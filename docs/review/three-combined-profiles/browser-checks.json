@@ -1,0 +1,15 @@
+{
+  "profiles": 3,
+  "viewports": [
+    1440,
+    390,
+    320
+  ],
+  "editable_defaults": true,
+  "atomic_coin_and_settings_save": true,
+  "reload_persistence": true,
+  "restore_defaults_draft_only": true,
+  "original_position_unchanged": true,
+  "real_orders": false,
+  "errors": []
+}
