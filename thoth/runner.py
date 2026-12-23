@@ -964,10 +964,10 @@ class Runner:
             pending_first_check=sum(s not in self.confirmation_last_checked for s in armed))
 
     def combined_cycle(self, cfg, state, paced=True):
-        from .combined_ob_sma import observation, NAME, HYBRID, HYBRID_NAME
+        from .combined_ob_sma import observation, NAME, HYBRID, HYBRID_NAME, enabled_components
         from .crypto_ob_all50 import STRATEGY as OB
         # Native OB checkpoints stay source-specific; SMA uses the full 201-bar
-        # causal window. Both sources must be healthy before admitting a coin.
+        # causal window. Enabled inputs and held-position exit inputs must stay healthy.
         child = Settings(**{**cfg.model_dump(), 'strategy':OB, 'timeframe':'60'})
         symbols=list(dict.fromkeys([*cfg.symbols, *(p['symbol'] for p in state['positions'] if not p.get('retained'))]))
         observations, statuses = {}, {}
@@ -1000,9 +1000,19 @@ class Runner:
                                 ob=result[-1]
                             else:half=rows
                         except Exception as exc:errors[interval]=str(exc)[:240]
-                    packet=observation(symbol,ob,half,now,strategy=cfg.strategy)
-                    packet['source_errors'].update(errors)
-                    packet['combined_block_entries']=bool(packet['source_errors'])
+                    packet=observation(symbol,ob,half,now,strategy=cfg.strategy,cfg=cfg)
+                    packet['source_errors'].update({{'60':'OB','30':'SMA'}[k]:v for k,v in errors.items()})
+                    needed=enabled_components(cfg)
+                    owner=next((p for p in state['positions'] if p['symbol']==symbol and not p.get('retained')),None)
+                    if owner:
+                        component=(owner.get('combined') or {}).get('component')
+                        # Snapshot positions expose ownership through entry sources too.
+                        if not component:
+                            sources=owner.get('entry_sources',[])
+                            component=next((c for c in ('OB','SMA') if 'combined:'+c in sources),None)
+                        needed=needed|({component} if component else {'OB','SMA'})
+                    packet['combined_block_entries']=bool(set(packet['source_errors']) & enabled_components(cfg))
+                    packet['source_errors']={k:v for k,v in packet['source_errors'].items() if k in needed}
                     observations[symbol]=packet
                     statuses[symbol]=dict(status='degraded' if packet['source_errors'] else 'ok',
                                           bar=packet['time'],source_errors=packet['source_errors'])

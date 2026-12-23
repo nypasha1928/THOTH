@@ -90,3 +90,9 @@ select {min-width:0;max-width:180px;}
  .account-security button {max-width:100%;overflow-wrap:anywhere;}
  .symbol-tools label {margin-inline:0;}
 }
+
+#combinedEntryComponents{min-width:0;max-width:100%;box-sizing:border-box}
+#combinedEntryComponents legend{max-width:100%;white-space:normal}
+#combinedEntryComponents label{flex-wrap:wrap;overflow-wrap:anywhere;min-width:0}
+#combinedEntryComponents select{min-width:0;max-width:100%;box-sizing:border-box}
+#combinedSmaRetestBars{width:80px;max-width:100%;box-sizing:border-box}

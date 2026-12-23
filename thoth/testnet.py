@@ -1519,7 +1519,7 @@ class TestnetSupervisor:
                         self._signal_decision(symbol,'skipped: '+str(exc),observation);continue
                 if current.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):
                     from .combined_ob_sma import validate
-                    try:validate(symbol,observation['signal'],entry_context,self.clock(),exit=bool(self.state['owned'].get(symbol)),strategy=current.strategy)
+                    try:validate(symbol,observation['signal'],entry_context,self.clock(),exit=bool(self.state['owned'].get(symbol)),strategy=current.strategy,cfg=current)
                     except ValueError as exc:
                         self._signal_decision(symbol,'skipped: '+str(exc),observation);continue
                 if current.strategy in REJECTION_STRATEGIES:
@@ -1766,7 +1766,7 @@ class TestnetSupervisor:
                     raise ValueError('Entry signal is not from the latest CLOSED 1h candle')
             if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):
                 from .combined_ob_sma import validate
-                validate(symbol,side,context,self.clock(),strategy=cfg.strategy)
+                validate(symbol,side,context,self.clock(),strategy=cfg.strategy,cfg=cfg)
             if cfg.strategy in REJECTION_STRATEGIES:
                 from .rejection_profiles import entry_validator
                 validate_entry=entry_validator(cfg.strategy)
@@ -2023,7 +2023,7 @@ class TestnetSupervisor:
                 def guard():
                     reason=self._schedule_entry_reason(cfg,symbol)
                     if reason:return reason
-                    try:validate(symbol,side,context,self.clock(),strategy=cfg.strategy)
+                    try:validate(symbol,side,context,self.clock(),strategy=cfg.strategy,cfg=cfg)
                     except ValueError as exc:return str(exc)
                     return None
             if cfg.strategy in ENTRY_PROFILES:
