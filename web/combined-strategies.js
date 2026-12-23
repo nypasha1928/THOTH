@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 const strategy='combined_ob1h_sma50200_30m';
-const description='CLOSED 1h OB Strength + CLOSED 30m SMA50/200 cross share one account and a default maximum of 10 positions; one position per coin. Entry source owns its exits. Opposite OB at 32/33 of its entry minimum or an opposite SMA cross closes only its own position; no reversal. Conflicting simultaneous entries skip; agreement takes one OB-owned position. New entries: 60 New York hours/week (DST aware): Wednesday/Thursday all day; Monday/Tuesday/Friday 16:00–16:59 and 21:00–21:59; Saturday/Sunday 04:00–04:59, 08:00–08:59 and 23:00–23:59. Open positions remain managed outside these hours. Default $50 market value, $0.50 gross stop, per-coin P&L trailing $2 activation / $0.10 giveback; editable risk settings. Dynamic trailing did not improve the matched combination and is not included. Research results are not a profit guarantee.';
+const description='CLOSED 1h OB Strength + CLOSED 30m SMA50/200 cross share one account and a default maximum of 10 positions; one position per coin. Entry source owns its exits. Opposite OB at 32/33 of its entry minimum or an opposite SMA cross closes only its own position; no reversal. Conflicting simultaneous entries skip; agreement takes one OB-owned position. New entries: 60 New York hours/week (DST aware): Wednesday/Thursday all day; Monday/Tuesday/Friday 16:00–16:59 and 21:00–21:59; Saturday/Sunday 04:00–04:59, 08:00–08:59 and 23:00–23:59. Open positions remain managed outside these hours. Default $50 market value, $0.50 gross stop, per-coin P&L trailing $2 activation / $0.10 giveback; editable risk settings. Fixed trailing is the default; optional ATR Dynamic Action can be selected in Trailing T/P. Research results are not a profit guarantee.';
 const base=renderStrategyDescription;
 renderStrategyDescription=function(...args){
  const result=base(...args);
@@ -28,7 +28,7 @@ $('strategyLogic').addEventListener('change',()=>{
  formDraft.active_symbol_list='crypto_ob_all50_candidates';
  formDraft.symbols=[...cryptoVolSymbols];
  const defaults={position_value:50,max_positions:10,stop_dollars:.5,
-  coin_pnl_trailing_enabled:true,coin_pnl_trailing_activation_dollars:2,coin_pnl_trailing_drop_dollars:.1,
+  coin_pnl_trailing_enabled:true,coin_pnl_trailing_action:'fixed',coin_pnl_trailing_activation_dollars:2,coin_pnl_trailing_drop_dollars:.1,
   pnl_trailing_enabled:false,coin_breakeven_enabled:false,take_profit_enabled:false,trailing_enabled:false};
  for(const [key,value] of Object.entries(defaults)){
   formDraft[key]=value;

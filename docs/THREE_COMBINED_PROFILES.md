@@ -10,7 +10,7 @@ Original THOTH adds three experimental profiles under **Combined Strategies**, a
 
 ## Shared default risk and hours
 
-Each selection loads an editable draft: $50 **notional** per position, maximum 10 concurrent positions, $0.50 gross per-position stop, $2 gross per-coin P&L trailing activation, $0.10 giveback. Fixed take profit, percentage trailing, breakeven and combined basket trailing are off. No dynamic trailing is introduced: the research used fixed trailing. Existing account leverage, margin mode, credentials and account-wide protection limits are preserved. Fees/slippage can make realized losses larger than the stop setting.
+Each selection loads an editable draft: $50 **notional** per position, maximum 10 concurrent positions, $0.50 gross per-position stop, $2 gross per-coin P&L trailing activation, $0.10 giveback. Fixed take profit, percentage trailing, breakeven and combined basket trailing are off. These presets retain fixed trailing as their researched default. Optional [ATR Dynamic Action](ATR_DYNAMIC_ACTION.md) is separately selectable; the research results here do not cover custom exits. Existing account leverage, margin mode, credentials and account-wide protection limits are preserved. Fees/slippage can make realized losses larger than the stop setting.
 
 The default **60 entry hours each week** use America/New_York local time, including daylight saving changes:
 
