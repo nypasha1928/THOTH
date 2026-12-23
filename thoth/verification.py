@@ -28,9 +28,10 @@ def strategy_fingerprint(cfg):
     parameters={k:values.get(k,'sr_breakout') if k=='strategy' else values.get(k,{}) if k in ('rsi','volume_delta','order_block') else values.get(k,20) if k=='sr_volume_period' else values.get(k,{'early_max_opposing_wick_pct':30,'early_min_distance_atr':.05,'early_max_distance_atr':.5}[k]) if k.startswith('early_') else values[k] for k in STRATEGY_FIELDS}
     if values.get('strategy') in ('combined_sma_trend_30m','combined_sma_trend_15m','combined_sweep_choch_30m'):
         parameters['entry_profile_v1']=values.get('entry_profile',{})
-    if values.get('strategy')=='combined_ob1h_sma50200_30m':
-        from .combined_ob_sma import POLICY
-        parameters['combined_ob_sma_v1']=POLICY
+    if values.get('strategy') in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):
+        from .combined_ob_sma import policy
+        parameters['combined_ob_sma_v1']=policy(values['strategy'])
+        if values['strategy']=='combined_ob_sma_72h_cake_ena':parameters['hybrid72_all_week_symbols']=values.get('hybrid72_all_week_symbols',['CAKEUSDT','ENAUSDT'])
     if values.get('strategy')=='crypto_ob_strength_1h_volatility5m':
         parameters['volatility_v1']={k:values.get(k,True) for k in ('ob_volatility_filter_enabled','ob_volatility_schedule_enabled')}
     if values.get('strategy')=='ob_4h_second_rejection_close':

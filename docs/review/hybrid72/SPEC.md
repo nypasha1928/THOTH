@@ -1,0 +1,1 @@
+Mixed72h schedule with CAKEUSDT/ENAUSDT exempt from strategy entry-hour gate;same10sharedslots,50notional,0.50grossSL,frozen50strengths;12normal/higherfull/laterfixed1,ATR1,fixed2cases;no live changes.

@@ -1,0 +1,85 @@
+{
+  "groups": [
+    [
+      "Combined Strategies",
+      [
+        "combined_ob_sma_72h_cake_ena",
+        "combined_ob1h_sma50200_30m",
+        "combined_sma_trend_15m",
+        "combined_sma_trend_30m",
+        "combined_sweep_choch_30m"
+      ]
+    ],
+    [
+      "Order Block \u00b7 1h",
+      [
+        "crypto_ob_strength_1h_all50_closeonly",
+        "crypto_ob_strength_1h_close",
+        "crypto_ob_strength_1h_volatility5m",
+        "crypto_ob_strength_sma200_closeonly",
+        "crypto_ob_strength_sma200_hours",
+        "crypto_ob_strength_daily_sma750_hours",
+        "order_block_sr_1h_close",
+        "order_block_sr_1h_inverted_close",
+        "order_block_sr_1h_early",
+        "order_block_sr_1h"
+      ]
+    ],
+    [
+      "Trend & Pullback \u00b7 30m",
+      [
+        "price_sma50_30m_close",
+        "trend_major_breakout_30m_close",
+        "trend_major_pullback_30m_close",
+        "major_pullback_30m_intrabar",
+        "ob_sr_30m_delayed",
+        "sr_rsi_30m_delayed"
+      ]
+    ],
+    [
+      "Swing Strategies \u00b7 4h / Daily",
+      [
+        "ob_4h_second_rejection_close",
+        "ob_4h_second_rejection_trailing175",
+        "sma50_4h_first_rejection_close",
+        "order_block_intrabar",
+        "order_block_sr_intrabar",
+        "sma_7_50_intrabar",
+        "sr_4h_daily_unfiltered",
+        "sr_volume_intrabar"
+      ]
+    ],
+    [
+      "Support / Resistance",
+      [
+        "sr_breakout",
+        "sr_order_block_gate",
+        "sr_sma_7_50"
+      ]
+    ],
+    [
+      "Moving Average Crosses",
+      [
+        "sma_7_50",
+        "sma_cross"
+      ]
+    ]
+  ],
+  "retired": {
+    "ob_sr_minute_hourly": "Order Block + S/R \u00b7 1m \u00b7 Once per Hour",
+    "ob_sr_windows_two_direction": "Order Block + S/R \u00b7 1h :28/:58 \u2192 1m \u00b7 Two Directions",
+    "ob_sr_hour_gate": "Order Block + S/R \u00b7 1h Close \u2192 1m Entry / Exit",
+    "sr_rsi_volume_gate": "S/R + RSI 4h/D \u2192 Volume Delta 1m",
+    "ob_sr_30m_close_two_direction": "Order Block + S/R \u00b7 30m Close \u2192 1m Close \u00b7 Two Directions",
+    "volume_delta_intrabar": "Volume Delta intrabar \u00b7 No SMA exit",
+    "volume_delta_1h_midpoint": "Volume Delta \u00b7 1h \u00b7 :30 Decision",
+    "volume_delta_1h_midpoint_sma7_exit": "Volume Delta \u00b7 1h \u00b7 :30 \u00b7 Closed 1m SMA7 Exit",
+    "volume_delta_1h_windows_sma7_14_exit": "Volume Delta \u00b7 1h \u00b7 :28/:58 \u00b7 Closed 1m SMA7/30 Exit",
+    "volume_delta_1h_windows_no_sma_exit": "Volume Delta \u00b7 1h \u00b7 :28/:58 \u00b7 No SMA Exit",
+    "sr_inverse_intrabar": "Inverse S/R 4h / Daily \u2192 Exit 1m",
+    "sr_rsi_daily": "S/R + RSI Daily \u2192 Exit 1m",
+    "sr_hourly_intrabar": "S/R intrabar \u2192 Exit 1m",
+    "rsi_hourly_intrabar": "RSI intrabar \u2192 Exit 1m"
+  },
+  "scope": "Settings chooser only; saved configurations, history and original position management remain supported."
+}

@@ -964,7 +964,7 @@ class Runner:
             pending_first_check=sum(s not in self.confirmation_last_checked for s in armed))
 
     def combined_cycle(self, cfg, state, paced=True):
-        from .combined_ob_sma import observation, NAME
+        from .combined_ob_sma import observation, NAME, HYBRID, HYBRID_NAME
         from .crypto_ob_all50 import STRATEGY as OB
         # Native OB checkpoints stay source-specific; SMA uses the full 201-bar
         # causal window. Both sources must be healthy before admitting a coin.
@@ -1000,7 +1000,7 @@ class Runner:
                                 ob=result[-1]
                             else:half=rows
                         except Exception as exc:errors[interval]=str(exc)[:240]
-                    packet=observation(symbol,ob,half,now)
+                    packet=observation(symbol,ob,half,now,strategy=cfg.strategy)
                     packet['source_errors'].update(errors)
                     packet['combined_block_entries']=bool(packet['source_errors'])
                     observations[symbol]=packet
@@ -1015,7 +1015,7 @@ class Runner:
             for packet in observations.values():packet['combined_block_entries']=True
         self.engine.market_cycle(cfg.model_dump(),observations)
         self.health=dict(status='ok' if len(observations)==len(symbols) and all(v['status']=='ok' for v in statuses.values()) else 'degraded',
-                         symbols=statuses,last_cycle=time.time(),note=NAME+'; source-owned close-only exits all week')
+                         symbols=statuses,last_cycle=time.time(),note=(HYBRID_NAME if cfg.strategy==HYBRID else NAME)+'; source-owned close-only exits all week')
 
     def cycle(self, paced=True):
         if self.confirmation_only:return self.confirmation_cycle()
@@ -1028,7 +1028,7 @@ class Runner:
         if cfg.strategy in ('combined_sma_trend_30m','combined_sma_trend_15m','combined_sweep_choch_30m'):
             from .entry_profile_runner import cycle
             return cycle(self,cfg,state,paced)
-        if cfg.strategy=='combined_ob1h_sma50200_30m':return self.combined_cycle(cfg,state,paced)
+        if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):return self.combined_cycle(cfg,state,paced)
         # Paused entries still require position management; no unnecessary network when empty.
         symbols = cfg.symbols if state['status'] == 'running' else [p['symbol'] for p in state['positions']]
         from .tradfi import EXCLUDED_SYMBOLS
