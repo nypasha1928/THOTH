@@ -1,0 +1,92 @@
+/* Slate blue, charcoal and ice blue, inspired by the supplied page reference.
+   These tokens affect presentation only; chart candles and risk colors retain
+   their financial meaning and chart appearance settings remain independent. */
+body {
+ --page-backdrop:#586e87; --page-accent:#a8d7ff; --page-tint:#1d2b3b;
+ --page-card:#18212c; --page-border:#526478; --page-muted:#bdcbdc;
+ background:var(--page-backdrop);color:#eff5fc;
+ transition:background-color .18s ease;
+}
+body[data-active-page="chart"] {--page-backdrop:#586e87;--page-accent:#a8d7ff;--page-tint:#1d2b3b;--page-card:#18212c;}
+body[data-active-page="positions"] {--page-backdrop:#47666e;--page-accent:#a6e2eb;--page-tint:#1b3038;--page-card:#18272e;}
+body[data-active-page="history"] {--page-backdrop:#59627f;--page-accent:#c2ceff;--page-tint:#252c43;--page-card:#1c2333;}
+body[data-active-page="analysis"] {--page-backdrop:#4e6478;--page-accent:#b0dfff;--page-tint:#213448;--page-card:#182736;}
+body[data-active-page="comparison"] {--page-backdrop:#605f7e;--page-accent:#d4cbff;--page-tint:#302d46;--page-card:#242337;}
+body[data-active-page="alerts"] {--page-backdrop:#646d7c;--page-accent:#efdbb0;--page-tint:#34323a;--page-card:#272a33;}
+body[data-active-page="settings"] {--page-backdrop:#637b94;--page-accent:#b7dfff;--page-tint:#263b50;--page-card:#1b2938;}
+body[data-active-page="security"] {--page-backdrop:#3e526a;--page-accent:#b3cae8;--page-tint:#1d3046;--page-card:#152436;}
+header {background:#293b50;border-color:#637990;}
+main {background:#101820;border:1px solid #718398;border-top:0;min-height:calc(100dvh - 84px);}
+.page-heading {padding:20px 22px;margin:0 0 22px;border:1px solid var(--page-border);border-left:4px solid var(--page-accent);border-radius:8px;background:linear-gradient(110deg,var(--page-tint),#121b27);}
+.page-heading h1 {margin:5px 0 0;font-size:clamp(22px,3vw,30px);color:var(--page-accent);line-height:1.25;}
+.page-eyebrow {color:#b6c7d9;font-size:10px;font-weight:650;letter-spacing:.15em;}
+.card {background:var(--page-card);border-color:#405368;}
+h2,h3 {color:var(--page-accent);}
+small,p,label,th,.note {color:var(--page-muted);}
+button,select,input,textarea {background:#111c29;border-color:#586f87;color:#eef6ff;}
+select {max-width:100%;}
+optgroup {background:#172737;color:#b8dfff;}
+option {background:#172737;color:#eef6ff;}
+option:disabled {color:#aeb8c6;}
+button:not(:disabled) {transition:background-color .12s,border-color .12s,box-shadow .12s,transform .12s;}
+button:not(:disabled):active {transform:translateY(1px);box-shadow:inset 0 2px 6px #0007;}
+.primary {background:var(--page-accent);color:#102034;border-color:var(--page-accent);font-weight:650;}
+button:disabled {opacity:.48;}
+a {color:#a9d8ff;}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.page-nav a:focus-visible {outline:3px solid var(--page-accent);outline-offset:3px;}
+.page-nav {background:#172638;border:1px solid #52687e;border-radius:9px;padding:7px;gap:6px;}
+.page-nav a {position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;background:#1f344b;border-color:#526f8d;color:#d9eaff;cursor:pointer;line-height:1.25;transition:background-color .12s,border-color .12s,box-shadow .12s,transform .12s;}
+.page-nav a[aria-current="page"] {background:var(--page-accent);border-color:#e4f4ff;color:#10243a;font-weight:750;box-shadow:0 0 0 1px var(--page-accent),0 3px 8px #0005;}
+.page-nav a[aria-current="page"]::after {content:"";position:absolute;bottom:3px;left:35%;right:35%;height:2px;background:currentColor;border-radius:1px;}
+.page-nav a:active {transform:translateY(2px);box-shadow:inset 0 2px 7px #0008;}
+.page-nav a.nav-clicked {animation:nav-confirm .4s ease-out;}
+@keyframes nav-confirm {0%{box-shadow:0 0 0 3px #effaff;}100%{box-shadow:0 0 0 0 transparent;}}
+@media (hover:hover) {
+ .page-nav a:not([aria-current="page"]):hover {background:#365574;border-color:#b9daff;color:white;}
+ button:not(:disabled):not(.primary):hover {border-color:var(--page-accent);}
+}
+.trade-summary {background:var(--page-tint);border-color:var(--page-border);}
+.trade-summary strong,.chart-scope {color:var(--page-accent);}
+#strategyLogic {width:min(100%,400px);font-size:13px;}
+#settings label:has(> #strategyLogic) {align-items:flex-start;gap:12px;}
+#strategyCatalogNotice {margin:8px 0 18px;font-size:12px;line-height:1.6;}
+#hybrid72Exceptions {gap:12px;align-items:flex-start;}
+#hybrid72AllWeekSymbols {width:180px;max-width:100%;}
+.account-security pre {background:#0d1826;}
+/* Keep red warnings, loss colors, green profit colors and volatility dials. */
+#settings label.exit-setting {color:#ffe1e3;}
+.banner {color:#ebce82;}
+#dailyBudget.budget-exhausted {color:#ff9b91;}
+@media(max-width:850px) {
+ main {border-left:0;border-right:0;}
+ .page-nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:sticky;top:0;padding:6px;gap:5px;}
+ .page-nav a {min-width:0;padding:9px 5px;font-size:11px;min-height:46px;}
+ .page-heading {padding:15px;margin-bottom:16px;}
+ #settings label:has(> #strategyLogic) {display:block;}
+ #strategyLogic {display:block;margin-top:8px;width:100%;}
+ #hybrid72Exceptions {display:block;}
+ #hybrid72AllWeekSymbols {display:block;margin-top:8px;width:100%;}
+}
+@media(prefers-reduced-motion:reduce) {
+ body,button,.page-nav a {transition:none!important;}
+ .page-nav a.nav-clicked {animation:none;outline:2px solid #e8f6ff;outline-offset:1px;}
+}
+#strategyLogic,#hybrid72AllWeekSymbols {min-width:0;}
+#strategyLogic {text-overflow:ellipsis;}
+#settings select {min-width:0;flex-shrink:1;}
+@media(max-width:850px) {
+ #settings select:not(#strategyLogic) {max-width:60%;}
+ #settings label {min-width:0;}
+}
+select {min-width:0;max-width:180px;}
+#strategyLogic {max-width:100%;}
+@media(max-width:850px) {
+ #namedSymbolLists label {display:block;}
+ #activeSymbolList {display:block;width:100%;max-width:100%;margin-top:8px;}
+}
+@media(max-width:850px) {
+ .account-security label {display:flex;flex-direction:column;align-items:stretch;gap:8px;}
+ .account-security input {min-width:0;width:100%;max-width:100%;}
+ .account-security button {max-width:100%;overflow-wrap:anywhere;}
+ .symbol-tools label {margin-inline:0;}
+}
