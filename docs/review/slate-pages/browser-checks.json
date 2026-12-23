@@ -1,0 +1,31 @@
+{
+  "fake_exchange_only": true,
+  "real_orders": false,
+  "viewports": [
+    1440,
+    390,
+    320
+  ],
+  "palette": {
+    "chart": "rgb(88, 110, 135)",
+    "positions": "rgb(71, 102, 110)",
+    "history": "rgb(89, 98, 127)",
+    "analysis": "rgb(78, 100, 120)",
+    "comparison": "rgb(96, 95, 126)",
+    "alerts": "rgb(100, 109, 124)",
+    "settings": "rgb(99, 123, 148)",
+    "security": "rgb(62, 82, 106)"
+  },
+  "grouped_strategies": true,
+  "retired_profiles_not_selectable": true,
+  "legacy_saved_settings_preserved": true,
+  "history_retained": true,
+  "chart1m_preserved": true,
+  "navigation_read_only": true,
+  "back_forward": true,
+  "direct_routes": true,
+  "keyboard": true,
+  "reduced_motion": true,
+  "protected_positions_preserved": true,
+  "errors": []
+}

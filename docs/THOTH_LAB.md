@@ -1,8 +1,12 @@
 # THOTH Lab — original native app, public feeds with isolated simulated execution
 
-THOTH Lab is a separate deployment from the **original `nypasha1928/THOTH` repository**. It uses the original native interface, 43 strategy choices, account supervisor, execution journal, risk controls, retained-position management, and scoped position controls. It does not import the THOTH-customer project, its Studio shell, catalogue, or IFVG additions.
+THOTH Lab is a separate deployment from the **original `nypasha1928/THOTH` repository**. It uses the original native interface, 34 grouped strategy choices plus current-only legacy compatibility, account supervisor, execution journal, risk controls, retained-position management, and scoped position controls. It does not import the THOTH-customer project, its Studio shell, catalogue, or IFVG additions.
 
 The Lab branch is based on reviewed original commit `8e4b863451d131132437ab038980cb3d2b04f84b`, including the pending login concurrency and trailing-meter fixes. The normal `thoth.app:app` entry point remains available; the manual daily allowance reset is a shared native feature. Lab opts into a separate `thoth.lab:app` entry point.
+
+## Recent THOTH parity update
+
+The Lab parity branch also includes the original THOTH update at `784eb4d6b355ad188fb77c676ccac142e65f994f`: combined strategies and retained source ownership, editable presets, optional ATR Dynamic Action, the72h schedule with selected CAKE/ENA all-week exceptions, grouped strategy choices, page palettes and navigation feedback. Lab retains its simulated transport, no-account-acknowledgment start button, public market feeds, Fed calendar, opt-in phone push and bounded candle caching/packet spooling. Existing Lab balances, settings, positions and history stay in the same Lab volume. See [parity release notes](LAB_THOTH_PARITY.md).
 
 ## What is simulated
 

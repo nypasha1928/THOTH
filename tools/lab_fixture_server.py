@@ -8,6 +8,8 @@ from thoth.lab import app
 from thoth import app as native
 from types import SimpleNamespace
 native.phone_alerts.sender=lambda *args:SimpleNamespace(status_code=201)
+# Warm only the mocked calendar when a test runs with lifespan workers off.
+native.fed_calendar.update()
 
 from thoth.lab_runtime import _DIRECTORY
 index=_DIRECTORY/'assets'/'index.html'

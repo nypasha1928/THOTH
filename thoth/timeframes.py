@@ -1,9 +1,11 @@
 """Supported Bybit candle intervals shared by charts, strategies and exits."""
 INTERVALS={'1':60,'5':300,'15':900,'30':1800,'60':3600,'240':14400,'D':86400}
 
+# Confirmation feeds may use 3m without advertising it as a selectable setup/chart.
+INTERNAL_INTERVALS={'3':180}
 
 def interval_seconds(interval):
-    try:return INTERVALS[interval]
+    try:return (INTERNAL_INTERVALS if interval in INTERNAL_INTERVALS else INTERVALS)[interval]
     except KeyError:raise ValueError('Unsupported candle interval') from None
 
 HOURLY_MINUTE_STRATEGIES=('sr_hourly_intrabar','rsi_hourly_intrabar','sr_rsi_daily','sr_inverse_intrabar')

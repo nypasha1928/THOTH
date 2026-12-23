@@ -1,0 +1,9 @@
+{
+  "compose.lab.yaml": "2cd8ec497ebf4efbfb7c4c1a979914d1812ecd14abbaf8c4e95470670f942504",
+  "deploy/lab/Dockerfile": "aa0b2674a572ae51dcbe982dbafa5e3f6b0f8cab665dcbbb63e3fe5f4f3c0590",
+  "thoth/lab_cache.py": "a9c16be186efdf462e94cdb021846e9118b680058915ab0f5f811d75126476dd",
+  "thoth/lab_packets.py": "65f91e9b2431afb5fdd2b80b9203e206d03d57752b577754e69079c78a169905",
+  "thoth/lab_market.py": "873113ee3cfa182eca6ddfbe78cf975fbe74be3ae7d56332e30c47a89317e481",
+  "thoth/lab_exchange.py": "322e706cae2b41cbe5ab9deffdcbe5076f25eb109888ea1c5f915d2b04277d19",
+  "tools/prepare_lab.py": "32d47ea734f6db82c815f9cd73d2cbb3cd5e3ff307db0214afa8a92c1589784f"
+}

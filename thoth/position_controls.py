@@ -1,9 +1,10 @@
 """Per-position trailing identities and configuration snapshots (no exchange IO)."""
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 def dollar_defaults(config):
-    return dict(enabled=config['coin_pnl_trailing_enabled'],activation=config['coin_pnl_trailing_activation_dollars'],drop=config['coin_pnl_trailing_drop_dollars'])
+    return dict(enabled=config['coin_pnl_trailing_enabled'],activation=config['coin_pnl_trailing_activation_dollars'],drop=config['coin_pnl_trailing_drop_dollars'],
+                action=config.get('coin_pnl_trailing_action','fixed'),atr_timeframe=config.get('coin_atr_timeframe','1'),atr_period=config.get('coin_atr_period',14),atr_multiplier=config.get('coin_atr_multiplier',2.5))
 
 
 def position_view(position, owner, config):
@@ -23,10 +24,19 @@ class PositionIdentity(BaseModel):
 
 class PositionTrailingEdit(PositionIdentity):
     revision: int=Field(ge=0)
-    method: str=Field(pattern=r'^(off|percentage|dollars)$')
+    method: str=Field(pattern=r'^(off|percentage|dollars|atr)$')
     activation_pct: float=Field(default=10,ge=0,le=10000,allow_inf_nan=False)
     distance_pct: float=Field(default=1,gt=0,lt=100,allow_inf_nan=False)
     activation_basis: str=Field(default='price',pattern=r'^(price|margin)$')
     distance_basis: str=Field(default='price',pattern=r'^(price|margin)$')
     activation_dollars: float=Field(default=2,gt=0,le=1000000,allow_inf_nan=False)
     drop_dollars: float=Field(default=.1,gt=0,le=1000000,allow_inf_nan=False)
+
+    atr_timeframe: str=Field(default='1',pattern=r'^(1|5|15|30|60)$')
+    atr_period: int=Field(default=14,ge=2,le=200)
+    atr_multiplier: float=Field(default=2.5,gt=0,le=20,allow_inf_nan=False)
+
+    @model_validator(mode='after')
+    def atr_default_activation(self):
+        if self.method=='atr' and 'activation_dollars' not in self.model_fields_set:self.activation_dollars=1
+        return self
