@@ -1,0 +1,24 @@
+{
+  "fake_exchange_only": true,
+  "real_orders": false,
+  "viewports": [
+    1440,
+    390,
+    320
+  ],
+  "defaults": true,
+  "editable_exceptions": true,
+  "coin_selection_preserved": true,
+  "save_reload": true,
+  "save_feedback": true,
+  "atr_optional": true,
+  "retained_positions": true,
+  "ob_only_selection": true,
+  "sma_profiles_separate": true,
+  "optional_trend_filter": true,
+  "pullback_timing": true,
+  "errors": [],
+  "original_position_management_preserved": true,
+  "legacy_save_required": true,
+  "activation_blocked_until_save": true
+}

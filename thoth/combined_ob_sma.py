@@ -7,8 +7,8 @@ from .ob_volatility import schedule_block as _schedule_block
 STRATEGY = 'combined_ob1h_sma50200_30m'
 HYBRID = 'combined_ob_sma_72h_cake_ena'
 STRATEGIES = (STRATEGY, HYBRID)
-HYBRID_NAME = 'OB Strength 1h + SMA 50/200 30m · 72h + CAKE/ENA All Week'
-NAME = 'OB Strength 1h + SMA 50/200 30m · 60 Hours/Week'
+HYBRID_NAME = 'OB Strength 1h · 72 Hours + CAKE/ENA All Week'
+NAME = 'OB Strength 1h · 60 Hours/Week'
 POLICY = dict(version=1, strategy=STRATEGY, ob_timeframe='60', sma_timeframe='30',
               fast=50, slow=200, entry_hours=60, timezone='America/New_York',
               thresholds=THRESHOLDS, opposite_ratio='32/33', ownership='entry source',

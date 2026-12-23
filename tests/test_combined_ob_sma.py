@@ -79,7 +79,7 @@ class Execution(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.path=Path(self.tmp.name)/'live.sqlite'
         self.now=[datetime(2026,12,16,12,tzinfo=ZoneInfo('America/New_York')).timestamp()+5]
         self.exchange=Exchange(lambda:self.now[0]);self.live=self.create()
-        self.live.configure(TestnetSettings(strategy=STRATEGY,symbols=['ETHUSDT','SOLUSDT'],dedicated_account=True,daily_loss_pct=90,consecutive_losses=99))
+        self.live.configure(TestnetSettings(strategy=STRATEGY,combined_sma_entries_enabled=True,symbols=['ETHUSDT','SOLUSDT'],dedicated_account=True,daily_loss_pct=90,consecutive_losses=99))
         self.live.activate(self.live.confirmation)
         self.send({'ETHUSDT':packet(self.now[0]-1800,ob=None),'SOLUSDT':packet(self.now[0]-1800,ob=None,symbol='SOLUSDT')})
     def tearDown(self):self.tmp.cleanup()

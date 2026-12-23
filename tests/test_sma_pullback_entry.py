@@ -61,7 +61,7 @@ class Execution(unittest.TestCase):
 class CombinedTiming(unittest.TestCase):
     def test_sma_component_uses_independent_pullback_timing_and_raw_cross_exits(self):
         from thoth.combined_ob_sma import STRATEGY,observation,validate,select
-        cfg=Settings(strategy=STRATEGY,symbols=['ETHUSDT'],combined_ob_entries_enabled=False,combined_sma_entry_mode='pullback')
+        cfg=Settings(strategy=STRATEGY,symbols=['ETHUSDT'],combined_ob_entries_enabled=False,combined_sma_entries_enabled=True,combined_sma_entry_mode='pullback')
         source=Pullback().source()
         p=observation('ETHUSDT',None,source,NOW,cfg=cfg)
         context=p['combined_candidates']['SMA']['entry_context']

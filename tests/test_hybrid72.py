@@ -40,7 +40,7 @@ class Rules(unittest.TestCase):
   for symbols in [['NOTUSDT'],['ENAUSDT','ENAUSDT']]:
    with self.assertRaises(ValueError):Settings(strategy=HYBRID,symbols=['ETHUSDT'],hybrid72_all_week_symbols=symbols)
  def test_proof_identity_schedule_and_exits(self):
-  now=datetime(2026,12,21,12,tzinfo=NY).timestamp()+5;cfg=Settings(strategy=HYBRID,symbols=['ETHUSDT','ENAUSDT'])
+  now=datetime(2026,12,21,12,tzinfo=NY).timestamp()+5;cfg=Settings(strategy=HYBRID,combined_sma_entries_enabled=True,symbols=['ETHUSDT','ENAUSDT'])
   self.assertIsNone(select('ETHUSDT',packet(now),None,now,cfg)['signal'])
   self.assertEqual(select('ENAUSDT',packet(now,ob=None,cross='Long',symbol='ENAUSDT'),None,now,cfg)['signal'],'Long')
   self.assertEqual(select('ETHUSDT',packet(now,ob='Short'),{'combined':{'component':'OB'}},now,cfg)['signal'],'Short')
@@ -67,7 +67,7 @@ class Execution(base.Execution):
   self.live.pause();self.exchange.prices['ENAUSDT']=100.
   self.now[0]=datetime(2026,12,21,12,tzinfo=NY).timestamp()+5
   self.path=self.path.with_name('outside.sqlite');self.live=self.create()
-  self.live.configure(TestnetSettings(strategy=HYBRID,symbols=['ETHUSDT','ENAUSDT'],dedicated_account=True,daily_loss_pct=90,consecutive_losses=99))
+  self.live.configure(TestnetSettings(strategy=HYBRID,combined_sma_entries_enabled=True,symbols=['ETHUSDT','ENAUSDT'],dedicated_account=True,daily_loss_pct=90,consecutive_losses=99))
   self.live.activate(self.live.confirmation)
   cfg=TestnetSettings(**self.live.state['config'])
   self.assertFalse(self.live._schedule_entry_reason(cfg))
@@ -109,7 +109,7 @@ class Execution(base.Execution):
   from unittest.mock import patch
   self.live.pause();self.now[0]=datetime(2026,12,18,23,tzinfo=NY).timestamp()+5
   self.path=self.path.with_name('guard.sqlite');self.live=self.create()
-  self.live.configure(TestnetSettings(strategy=HYBRID,symbols=['ETHUSDT','ENAUSDT'],dedicated_account=True,daily_loss_pct=90))
+  self.live.configure(TestnetSettings(strategy=HYBRID,combined_sma_entries_enabled=True,symbols=['ETHUSDT','ENAUSDT'],dedicated_account=True,daily_loss_pct=90))
   self.live.activate(self.live.confirmation);cfg=TestnetSettings(**self.live.state['config'])
   proof=packet(self.now[0],ob=None,cross='Long')['combined_candidates']['SMA']['entry_context'];submit=self.live.journal.submit;guards=[]
   def delayed(*args,**kwargs):

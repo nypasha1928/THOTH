@@ -12,7 +12,7 @@ class Rules(BaseRules):
     def test_components_default_and_validation(self):
         for strategy in (STRATEGY,HYBRID):
             c=Settings(strategy=strategy,symbols=['ETHUSDT'])
-            self.assertTrue(c.combined_ob_entries_enabled and c.combined_sma_entries_enabled)
+            self.assertTrue(c.combined_ob_entries_enabled);self.assertFalse(c.combined_sma_entries_enabled)
             with self.assertRaises(ValueError):Settings(**{**c.model_dump(),'combined_ob_entries_enabled':False,'combined_sma_entries_enabled':False})
     def test_disabled_opponent_does_not_conflict_and_final_proof_rejects(self):
         c=Settings(strategy=STRATEGY,symbols=['ETHUSDT'],combined_sma_entries_enabled=False)
@@ -20,7 +20,7 @@ class Rules(BaseRules):
         self.assertEqual(select('ETHUSDT',p,None,self.now,c)['entry_context']['combined']['component'],'OB')
         with self.assertRaisesRegex(ValueError,'disabled'):validate('ETHUSDT','Long',sma(self.now),self.now,cfg=c)
         validate('ETHUSDT','Long',sma(self.now),self.now,exit=True,cfg=c)
-        self.assertNotEqual(strategy_fingerprint(c),strategy_fingerprint(Settings(strategy=STRATEGY,symbols=['ETHUSDT'])))
+        self.assertNotEqual(strategy_fingerprint(c),strategy_fingerprint(Settings(strategy=STRATEGY,symbols=['ETHUSDT'],combined_sma_entries_enabled=True)))
         c=Settings(**{**c.model_dump(),'combined_ob_entries_enabled':False,'combined_sma_entries_enabled':True})
         self.assertEqual(select('ETHUSDT',p,None,self.now,c)['entry_context']['combined']['component'],'SMA')
     def test_optional_trend_filter_recomputed_by_backend(self):
@@ -74,3 +74,15 @@ class FeedHealth(BaseExecution):
         with patch.object(self.exchange,'candles',side_effect=fetch),patch('thoth.runner.time.time',side_effect=lambda:self.now[0]):
             runner=Runner(feed,fetch=feed.fetch);runner.cycle(paced=False)
         self.assertEqual(runner.health['status'],'ok',runner.health)
+
+class ObOnlyDefaults(unittest.TestCase):
+    def test_scheduled_ob_presets_cannot_add_sma_without_explicit_legacy_config(self):
+        from thoth.crypto_ob_strength import apply_exit_preset
+        from test_entry_profiles import NOW
+        for strategy in (STRATEGY,HYBRID):
+            c=apply_exit_preset(Settings(strategy=strategy,symbols=['ETHUSDT']))
+            self.assertTrue(c.combined_ob_entries_enabled)
+            self.assertFalse(c.combined_sma_entries_enabled)
+            ctx=sma(NOW);ctx['combined']['strategy']=strategy
+            with self.assertRaisesRegex(ValueError,'disabled'):validate('ETHUSDT','Long',ctx,NOW,strategy=strategy,cfg=c)
+            validate('ETHUSDT','Long',ctx,NOW,strategy=strategy,cfg=c,exit=True)

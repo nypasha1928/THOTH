@@ -98,7 +98,7 @@ class Settings(BaseModel):
     combined_ob_sma_preset_applied: bool = False
     hybrid72_preset_applied: bool = False
     combined_ob_entries_enabled: bool = True
-    combined_sma_entries_enabled: bool = True
+    combined_sma_entries_enabled: bool = False
     combined_sma_entry_mode: str=Field(default='cross',pattern=r'^(cross|pullback)$')
     combined_sma_retest_bars: int=Field(default=8,ge=1,le=64)
     hybrid72_all_week_symbols: list[str] = Field(default_factory=lambda: ['CAKEUSDT','ENAUSDT'], max_length=50)
