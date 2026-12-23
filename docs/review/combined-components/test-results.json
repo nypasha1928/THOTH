@@ -1,0 +1,31 @@
+{
+  "native_regression": {
+    "tests": 1078,
+    "result": "passed",
+    "seconds": 255.811
+  },
+  "final_targeted_checks": {
+    "tests": 6,
+    "result": "passed",
+    "covers": [
+      "combined SMA pullback proof and original cross exits",
+      "separate SMA pullback rejection entries",
+      "no entry on cross candle",
+      "expiry and first-rejection consumption",
+      "fake exchange order protection",
+      "unused SMA feed failure with OB-only configuration"
+    ]
+  },
+  "browser": {
+    "result": "passed",
+    "viewports": [
+      1440,
+      390,
+      320
+    ],
+    "real_orders": false
+  },
+  "profitability_backtest": "not run for new pullback mode",
+  "production_changed": false,
+  "lab_changed": false
+}

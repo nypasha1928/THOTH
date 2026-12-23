@@ -69,6 +69,8 @@ class EntryProfileSettings(BaseModel):
     sweep_bars: int=Field(default=6,ge=1,le=30)
     expiry_bars: int=Field(default=8,ge=1,le=64)
     schedule_enabled: bool=True
+    trend_filter_enabled: bool=True
+    sma_entry_mode: str=Field(default='cross',pattern=r'^(cross|pullback)$')
     @model_validator(mode='after')
     def periods(self):
         if self.fast>=self.slow:raise ValueError('Fast SMA must be shorter than slow SMA')
@@ -95,6 +97,10 @@ class Settings(BaseModel):
     entry_profile_preset_applied: bool = False
     combined_ob_sma_preset_applied: bool = False
     hybrid72_preset_applied: bool = False
+    combined_ob_entries_enabled: bool = True
+    combined_sma_entries_enabled: bool = False
+    combined_sma_entry_mode: str=Field(default='cross',pattern=r'^(cross|pullback)$')
+    combined_sma_retest_bars: int=Field(default=8,ge=1,le=64)
     hybrid72_all_week_symbols: list[str] = Field(default_factory=lambda: ['CAKEUSDT','ENAUSDT'], max_length=50)
     ob_volatility_preset_applied: bool = False
     ob_volatility_filter_enabled: bool = True
@@ -219,6 +225,8 @@ class Settings(BaseModel):
             self.opposite_action='close_only'
             self.sma_enabled=self.sma_7_50_filter_enabled=self.sma_exit_enabled=self.sma_ob_exit_enabled=False
             self.order_block=OrderBlockSettings(bullish_formed=True,bearish_formed=True,supply_breakout=False,demand_breakdown=False,filter_breaks=False)
+        if self.strategy in ('combined_ob_sma_72h_cake_ena','combined_ob1h_sma50200_30m') and not (self.combined_ob_entries_enabled or self.combined_sma_entries_enabled):
+            raise ValueError('Select at least one entry component; pause entries to stop all new trades')
         if self.strategy in ('combined_ob_sma_72h_cake_ena','combined_ob1h_sma50200_30m','crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m'):
             from .crypto_ob_all50 import THRESHOLDS,OFF_FIELDS
             if len(set(self.hybrid72_all_week_symbols)) != len(self.hybrid72_all_week_symbols) or any(s not in THRESHOLDS for s in self.hybrid72_all_week_symbols):

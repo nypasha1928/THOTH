@@ -31,6 +31,8 @@ def strategy_fingerprint(cfg):
     if values.get('strategy') in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):
         from .combined_ob_sma import policy
         parameters['combined_ob_sma_v1']=policy(values['strategy'])
+        parameters['combined_entry_components']={k:values.get(k,True) for k in ('combined_ob_entries_enabled','combined_sma_entries_enabled')}
+        parameters['combined_sma_timing']={'mode':values.get('combined_sma_entry_mode','cross'),'expiry_bars':values.get('combined_sma_retest_bars',8)}
         if values['strategy']=='combined_ob_sma_72h_cake_ena':parameters['hybrid72_all_week_symbols']=values.get('hybrid72_all_week_symbols',['CAKEUSDT','ENAUSDT'])
     if values.get('strategy')=='crypto_ob_strength_1h_volatility5m':
         parameters['volatility_v1']={k:values.get(k,True) for k in ('ob_volatility_filter_enabled','ob_volatility_schedule_enabled')}

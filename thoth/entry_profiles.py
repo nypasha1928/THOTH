@@ -12,7 +12,7 @@ STRATEGIES=(SMA30,SMA15,SWEEP)
 NAMES={SMA30:'SMA cross + Trend Alignment · 30m preset · 60h default',SMA15:'SMA cross + Trend Alignment · 15m preset · 60h default',SWEEP:'Sweep → CHoCH → Retest · 30m preset · 60h default'}
 CLOCKS={'5':('1','15'),'15':('3','60'),'30':('5','60'),'60':('15','240'),'240':('60','D')}
 VERSION=1
-PARAM_DEFAULTS=dict(fast=50,slow=200,trend=200,pivot_bars=3,sweep_bars=6,expiry_bars=8,schedule_enabled=True)
+PARAM_DEFAULTS=dict(fast=50,slow=200,trend=200,pivot_bars=3,sweep_bars=6,expiry_bars=8,schedule_enabled=True,trend_filter_enabled=True,sma_entry_mode='cross')
 
 def apply_preset(cfg):
     if cfg.strategy not in STRATEGIES or cfg.entry_profile_preset_applied:return cfg
@@ -57,17 +57,41 @@ def alignment(rows,period,side):
     direction=1 if side=='Long' else -1
     return direction*(values[-1]-current)>0 and direction*(current-previous)>0
 
+def pullback_signal(rows,p,duration):
+    """A closed cross arms a later SMA-fast retest; never enter on the cross bar."""
+    latest=len(rows)-1
+    for i in range(latest-1,max(p['slow']-1,latest-p['expiry_bars']-1),-1):
+        side=cross(rows[:i+1],p['fast'],p['slow'])
+        if not side:continue
+        # Any later cross replaces the setup, including a cross on the current bar.
+        if any(cross(rows[:j+1],p['fast'],p['slow']) for j in range(i+1,latest+1)):return None,None
+        direction=1 if side=='Long' else -1
+        for j in range(i+1,latest+1):
+            bar=rows[j];level=sum(x['close'] for x in rows[j-p['fast']+1:j+1])/p['fast']
+            hit=(bar['low']<=level<bar['close'] and bar['close']>bar['open']) if side=='Long' else (bar['high']>=level>bar['close'] and bar['close']<bar['open'])
+            # First rejection consumes this setup even if trading was paused or filtered.
+            if hit:return (side,rows[i]['time']+duration) if j==latest else (None,None)
+            slow=sum(x['close'] for x in rows[j-p['slow']+1:j+1])/p['slow']
+            if direction*(bar['close']-slow)<=0:return None,None
+        return None,None
+    return None,None
+
+
 def sma_observation(cfg,symbol,source,higher,now,higher_error=None):
     p=parameters(cfg);rows=closed_rows(source,cfg.timeframe,now,p['slow']+1);duration=interval_seconds(cfg.timeframe)
-    side=cross(rows,p['fast'],p['slow']);boundary=rows[-1]['time']+duration
+    raw_side=cross(rows,p['fast'],p['slow']);boundary=rows[-1]['time']+duration
+    side,origin=pullback_signal(rows,p,duration) if p['sma_entry_mode']=='pullback' else (raw_side,boundary)
     proof=dict(identity=identity(cfg),symbol=symbol,closed_at=boundary,source=compact(rows[-p['slow']-1:]),higher=[])
+    if p['sma_entry_mode']=='pullback':proof.update(retest_rows=rows[-p['slow']-p['expiry_bars']-1:],origin=origin)
     allowed=False
     try:
         h=closed_rows(higher,CLOCKS[cfg.timeframe][1],now,p['trend']+1)
         proof['higher']=compact(h[-p['trend']-1:]);allowed=bool(side and alignment(h,p['trend'],side))
     except (ValueError,TypeError,KeyError) as exc:higher_error=str(exc)
-    proof.update(entry_side=side if allowed else None,exit_side=side,setup_id=setup_id(cfg,symbol,boundary,side))
-    return dict(time=boundary,mark=source[-1]['close'],signal=None,entry_side=proof['entry_side'],exit_side=side,
+    if not p['trend_filter_enabled']:
+        allowed=bool(side);higher_error=None
+    proof.update(entry_side=side if allowed else None,exit_side=raw_side,setup_id=setup_id(cfg,symbol,origin,side))
+    return dict(time=boundary,mark=source[-1]['close'],signal=None,entry_side=proof['entry_side'],exit_side=raw_side,
                 entry_context={'entry_profile':proof},source_errors={'higher':higher_error} if higher_error else {})
 
 class StructureState:
@@ -156,11 +180,18 @@ def validate(cfg,symbol,side,context,now,*,exit=False):
     if cfg.strategy in (SMA30,SMA15):
         rows=closes(d.get('source',[]),cfg.timeframe,now,p['slow']+1)
         if d.get('closed_at')!=rows[-1]['time']+duration:raise ValueError('SMA decision clock mismatch')
-        if cross(rows,p['fast'],p['slow'])!=side:raise ValueError('No matching completed SMA cross')
+        origin=rows[-1]['time']+duration
+        if not exit and p['sma_entry_mode']=='pullback':
+            witness=closed_rows(d.get('retest_rows',[]),cfg.timeframe,now,p['slow']+2)
+            calculated,origin=pullback_signal(witness,p,duration)
+            if calculated!=side or d.get('origin')!=origin:raise ValueError('No matching completed SMA pullback rejection')
+            if compact(witness[-p['slow']-1:])!=d.get('source'):raise ValueError('SMA retest/source evidence mismatch')
+        elif cross(rows,p['fast'],p['slow'])!=side:raise ValueError('No matching completed SMA cross')
         if not exit:
-            higher=closes(d.get('higher',[]),CLOCKS[cfg.timeframe][1],now,p['trend']+1)
-            if not alignment(higher,p['trend'],side):raise ValueError('Higher timeframe direction/slope blocks entry')
-            if d.get('setup_id')!=setup_id(cfg,symbol,rows[-1]['time']+duration,side):raise ValueError('SMA setup identity mismatch')
+            if p['trend_filter_enabled']:
+                higher=closes(d.get('higher',[]),CLOCKS[cfg.timeframe][1],now,p['trend']+1)
+                if not alignment(higher,p['trend'],side):raise ValueError('Higher timeframe direction/slope blocks entry')
+            if d.get('setup_id')!=setup_id(cfg,symbol,origin,side):raise ValueError('SMA setup identity mismatch')
     else:
         witness=d.get('exit_proof') if exit else (d.get('entry_proof') or {}).get('arm')
         if not witness:raise ValueError('Sweep/CHoCH proof unavailable')

@@ -7,8 +7,8 @@ from .ob_volatility import schedule_block as _schedule_block
 STRATEGY = 'combined_ob1h_sma50200_30m'
 HYBRID = 'combined_ob_sma_72h_cake_ena'
 STRATEGIES = (STRATEGY, HYBRID)
-HYBRID_NAME = 'OB Strength 1h + SMA 50/200 30m · 72h + CAKE/ENA All Week'
-NAME = 'OB Strength 1h + SMA 50/200 30m · 60 Hours/Week'
+HYBRID_NAME = 'OB Strength 1h · 72 Hours + CAKE/ENA All Week'
+NAME = 'OB Strength 1h · 60 Hours/Week'
 POLICY = dict(version=1, strategy=STRATEGY, ob_timeframe='60', sma_timeframe='30',
               fast=50, slow=200, entry_hours=60, timezone='America/New_York',
               thresholds=THRESHOLDS, opposite_ratio='32/33', ownership='entry source',
@@ -72,7 +72,7 @@ def sma_signal(rows, now):
                 closed_at=expected+1800, closes=closes)
 
 
-def observation(symbol, ob, rows, now, strategy=STRATEGY):
+def observation(symbol, ob, rows, now, strategy=STRATEGY, cfg=None):
     boundary=int(now)//1800*1800
     candidates={};errors={}
     if ob is not None:
@@ -86,17 +86,32 @@ def observation(symbol, ob, rows, now, strategy=STRATEGY):
     try:
         sma={**sma_signal(rows,now),'strategy':strategy,'symbol':symbol}
         candidates['SMA']=dict(side=sma['side'],entry_context={'combined':sma})
+        if cfg is not None and cfg.combined_sma_entry_mode=='pullback':
+            from .entry_profiles import closed_rows,pullback_signal
+            closed=closed_rows(rows,'30',now,201)
+            side,origin=pullback_signal(closed,dict(fast=50,slow=200,expiry_bars=cfg.combined_sma_retest_bars),1800)
+            proof={**sma,'side':side,'entry_mode':'pullback','origin':origin,
+                   'retest_rows':closed[-201-cfg.combined_sma_retest_bars:]}
+            candidates['SMA']=dict(side=side,entry_context={'combined':proof},
+                                   exit_side=sma['side'],exit_context={'combined':sma})
     except (ValueError,TypeError,KeyError) as exc:errors['SMA']=str(exc)
     if not candidates:raise ValueError('Both combined-strategy sources unavailable')
     return dict(time=boundary,mark=rows[-1]['close'] if rows else ob['close'],signal=None,
                 combined_candidates=candidates,combined_block_entries=bool(errors),source_errors=errors)
 
 
-def validate(symbol, side, context, now, *, exit=False, strategy=STRATEGY):
+def enabled_components(cfg):
+    return {c for c,field in (('OB','combined_ob_entries_enabled'),('SMA','combined_sma_entries_enabled'))
+            if cfg is None or getattr(cfg,field,True)}
+
+
+def validate(symbol, side, context, now, *, exit=False, strategy=STRATEGY, cfg=None):
     source = (context or {}).get('combined') or {}
     if (source.get('component') not in ('OB','SMA') or side not in ('Long','Short')
             or source.get('strategy')!=strategy or strategy not in STRATEGIES or source.get('symbol')!=symbol):
         raise ValueError('Combined strategy source evidence required')
+    if not exit and source['component'] not in enabled_components(cfg):
+        raise ValueError(source['component']+' entries are disabled in saved settings')
     duration=3600 if source['component']=='OB' else 1800
     expected=int(now)//(duration if exit else 1800)*(duration if exit else 1800)
     if source.get('closed_at') != expected or not 0 <= now-source['closed_at'] <= (duration if exit else 90):
@@ -106,6 +121,15 @@ def validate(symbol, side, context, now, *, exit=False, strategy=STRATEGY):
     closes = source.get('closes', [])
     if len(closes) != 201 or source.get('timeframe') != '30' or source.get('signal_bar') != source['closed_at']-1800:
         raise ValueError('SMA50/200 CLOSED30m evidence required')
+    if not exit and cfg is not None and cfg.combined_sma_entry_mode=='pullback':
+        from .entry_profiles import closed_rows,pullback_signal
+        rows=closed_rows(source.get('retest_rows',[]),'30',now,202)
+        calculated,origin=pullback_signal(rows,dict(fast=50,slow=200,expiry_bars=cfg.combined_sma_retest_bars),1800)
+        if (source.get('entry_mode')!='pullback' or calculated!=side or source.get('side')!=side
+                or source.get('origin')!=origin or [r['close'] for r in rows[-201:]]!=closes):
+            raise ValueError('No matching CLOSED30m SMA50 pullback rejection')
+        return source
+    if source.get('entry_mode')=='pullback':raise ValueError('Saved SMA entry timing changed')
     calculated = sma_signal([dict(time=source['closed_at']-(201-i)*1800, close=c)
                              for i,c in enumerate(closes)],now)
     if calculated['side'] != side or source.get('side') != side:
@@ -119,10 +143,12 @@ def select(symbol, packet, owner, now, cfg=None):
     eligible = {}
     for component in ('OB','SMA'):
         item = candidates.get(component) or {}
+        if owner and 'exit_side' in item:
+            item={**item,'side':item['exit_side'],'entry_context':item.get('exit_context')}
         if owner and (owner.get('combined') or {}).get('component') != component:
             continue
         try:
-            validate(symbol,item.get('side'),item.get('entry_context'),now,exit=bool(owner),strategy=cfg.strategy if cfg else STRATEGY)
+            validate(symbol,item.get('side'),item.get('entry_context'),now,exit=bool(owner),strategy=cfg.strategy if cfg else STRATEGY,cfg=cfg)
         except (ValueError,TypeError,KeyError):
             continue
         eligible[component] = item
