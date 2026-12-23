@@ -1,0 +1,35 @@
+{
+  "local_https": true,
+  "fixture_public_data": true,
+  "real_orders": false,
+  "live_ready": false,
+  "payments": false,
+  "secure_cookie": true,
+  "simulated_balance": 250,
+  "button_only_activation": true,
+  "editable_mixed_profile": true,
+  "selected_coins_persist": true,
+  "atr_option": true,
+  "chart15m": true,
+  "page_colors": {
+    "chart": "rgb(88, 110, 135)",
+    "positions": "rgb(71, 102, 110)",
+    "history": "rgb(89, 98, 127)",
+    "analysis": "rgb(78, 100, 120)",
+    "comparison": "rgb(96, 95, 126)",
+    "alerts": "rgb(100, 109, 124)",
+    "settings": "rgb(99, 123, 148)",
+    "security": "rgb(62, 82, 106)"
+  },
+  "viewports": [
+    1440,
+    390,
+    320
+  ],
+  "fed_enabled": true,
+  "phone_push_enabled": true,
+  "delivery_mocked": true,
+  "restart_state_preserved": true,
+  "relogin_after_restart": true,
+  "errors": []
+}

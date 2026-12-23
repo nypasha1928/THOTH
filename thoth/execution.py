@@ -62,9 +62,18 @@ class ExecutionJournal:
             old=json.loads(previous[0]) if previous else {}
             if 'protection_error' in old:result.setdefault('protection_error',old['protection_error'])
             if 'entry_timing' in old:result.setdefault('entry_timing',old['entry_timing'])
+            if 'trailing_checkpoint' in old:result.setdefault('trailing_checkpoint',old['trailing_checkpoint'])
             db.execute('UPDATE execution SET phase=?, result=? WHERE link=?',
                        (phase,json.dumps(result or {}),link))
         return self.get(link)
+
+    def checkpoint_trailing(self,link,checkpoint):
+        """Persist ATR config/ratchet/stop intent without changing execution phase."""
+        with self.lock,self.db() as db:
+            row=db.execute('SELECT result FROM execution WHERE link=?',(link,)).fetchone()
+            if row is None:raise ValueError('Unknown trailing position identity')
+            result=json.loads(row[0]);result['trailing_checkpoint']=checkpoint
+            db.execute('UPDATE execution SET result=? WHERE link=?',(json.dumps(result,allow_nan=False),link))
 
     def record_timing(self,link,**values):
         """Best effort numeric metadata; never alter phase or retry a network write."""

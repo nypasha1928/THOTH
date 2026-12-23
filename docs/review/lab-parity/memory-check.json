@@ -1,0 +1,16 @@
+{
+  "previous": {
+    "mode": "previous",
+    "cycles": 3,
+    "symbols": 293,
+    "bars_per_symbol": 1000,
+    "peak_rss_mib": 219.0
+  },
+  "bounded": {
+    "mode": "bounded",
+    "cycles": 3,
+    "symbols": 293,
+    "bars_per_symbol": 1000,
+    "peak_rss_mib": 31.5
+  }
+}

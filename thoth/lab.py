@@ -100,6 +100,8 @@ def bootstrap():
             text=text.replace('r.live_ready','r.simulation_ready').replace('r.live_entries_armed','r.simulation_entries_armed')
             if source.name=='app.js':
                 text=re.sub(r"\$\('start'\)\.onclick=async[^\n]*", "$('start').onclick=async()=>{if(dirty){message('Save your settings before starting simulated entries.');location.hash='#settings';showPage();return;}const button=$('start');if(button.disabled)return;button.disabled=true;try{updateAccount(await api('live/activate','POST',{confirmation:'ENABLE SIMULATED ORDERS'}));render();showReadiness();message('Simulated entries enabled. No real orders are available.')}catch(e){message(e.message)}finally{button.disabled=Boolean(lv.entries)}};", text, count=1)
+            if source.name=='pages.js':
+                text=text.replace("document.title='THOTH · '","document.title='THOTH Lab · '")
             if source.name=='index.html':
                 text=text.replace('<label>Dedicated USDT-only account<input type="checkbox" id="dedicated"></label>','<input type="checkbox" id="dedicated" hidden>')
                 text=re.sub(r'<title>.*?</title>','<title>THOTH Lab · Simulated trading</title>',text)

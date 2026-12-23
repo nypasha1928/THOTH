@@ -1,0 +1,21 @@
+{
+  "fake_exchange_only": true,
+  "viewports": [
+    1440,
+    390,
+    320
+  ],
+  "profile_defaults_reset_to_fixed": true,
+  "defaults_opt_in": true,
+  "default_activation": 1,
+  "default_atr_period": 14,
+  "default_atr_multiplier": 2.5,
+  "default_atr_timeframe": "1",
+  "editable_save_reload": true,
+  "existing_positions_preserved": true,
+  "one_position_reviewed_edit": true,
+  "atr_meter_visible": true,
+  "verified_stop_retained_on_outage": true,
+  "real_orders": false,
+  "errors": []
+}
