@@ -9,7 +9,7 @@ const clocks={'5':['1','15'],'15':['3','60'],'30':['5','60'],'60':['15','240'],'
 const active=()=>profiles[$('strategyLogic').value];
 const signalDefaults={fast:50,slow:200,trend:200,pivot_bars:3,sweep_bars:6,expiry_bars:8,schedule_enabled:true};
 const riskDefaults={position_value:50,max_positions:10,stop_dollars:.5,coin_pnl_trailing_enabled:true,
- coin_pnl_trailing_activation_dollars:2,coin_pnl_trailing_drop_dollars:.1,pnl_trailing_enabled:false,
+ coin_pnl_trailing_action:'fixed',coin_pnl_trailing_activation_dollars:2,coin_pnl_trailing_drop_dollars:.1,pnl_trailing_enabled:false,
  coin_breakeven_enabled:false,take_profit_enabled:false,trailing_enabled:false};
 const pretty=value=>value==='D'?'Daily':value==='60'?'1h':value==='240'?'4h':value+'m';
 function values(){

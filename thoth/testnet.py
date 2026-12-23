@@ -64,6 +64,8 @@ class TestnetSupervisor:
         self.client=None
         self.journal=None
         self.thread=None
+        from .atr_feed import ATRFeed
+        self.atr_feed=ATRFeed()
         self.feed=None
         self.instrument_cache={}
         self.ob_exit_session=uuid.uuid4().hex
@@ -320,7 +322,7 @@ class TestnetSupervisor:
                     if not owner.get('retained_group') and not owner.get('coin_breakeven',{}).get('triggered'):
                         owner['coin_breakeven']={}
                         trailing_diagnostics.event(owner,'breakeven_settings_reset',self.clock())
-            coin_keys=('coin_pnl_trailing_enabled','coin_pnl_trailing_activation_dollars','coin_pnl_trailing_drop_dollars')
+            coin_keys=('coin_pnl_trailing_enabled','coin_pnl_trailing_activation_dollars','coin_pnl_trailing_drop_dollars','coin_pnl_trailing_action','coin_atr_timeframe','coin_atr_period','coin_atr_multiplier')
             if any(self.state['config'].get(key)!=getattr(cfg,key) for key in coin_keys):
                 # load() pins current owners before changing defaults. Pending entry
                 # journals from before this feature must settle before a new default.
@@ -568,6 +570,12 @@ class TestnetSupervisor:
             take_profit=dict(enabled=bool((record.get('instrument') or {}).get('thoth_take_profit',{}).get('enabled',False)),dollars=(record.get('instrument') or {}).get('thoth_take_profit',{}).get('dollars'),verified=False),
             source_fingerprint=self.state.get('source_fingerprint'),execution_fingerprint=self.state.get('execution_fingerprint'),strategy_fingerprint=self.state.get('strategy_fingerprint'),
             real_exchange=self.state.get('real_testnet_exchange',False))
+        checkpoint=record.get('result',{}).get('trailing_checkpoint')
+        if checkpoint:
+            owner=self.state['owned'][symbol]
+            owner.update(coin_trailing_config=deepcopy(checkpoint['config']),trailing=deepcopy(checkpoint['price']),
+                         coin_pnl_trailing=deepcopy(checkpoint['state']),trailing_revision=checkpoint['revision'],atr_checkpointed=True)
+            if checkpoint.get('signal_exit'):owner['signal_exit']=checkpoint['signal_exit']
         self.save()
 
     def _cancel_entries(self):
@@ -681,21 +689,48 @@ class TestnetSupervisor:
         else:
             self._lock('safety_lock','Account monitoring unavailable; new entries blocked · '+failure_summary(details))
 
+    def _checkpoint_atr(self,owner):
+        if owner.get('atr_checkpointed'):
+            self.journal.checkpoint_trailing(owner['link'],dict(config=deepcopy(owner['coin_trailing_config']),
+                price=deepcopy(owner.get('trailing',{})),state=deepcopy(owner.get('coin_pnl_trailing',new_pnl_trailing())),
+                revision=owner.get('trailing_revision',0),signal_exit=owner.get('signal_exit')))
+
     def _manage_trailing(self,symbol,owner,p,record,base_stop):
         trailing=owner.get('trailing',{})
-        if not trailing.get('enabled'):return
-        previous_active=trailing.get('active',False)
-        updated,target=advance_trailing(trailing,owner['side'],owner['entry'],owner['qty'],owner['margin'],p.get('markPrice'),base_stop,record['instrument']['priceFilter']['tickSize'])
+        if owner.get('close_link') or owner.get('signal_exit'):return
+        config=owner.get('coin_trailing_config') or dollar_defaults(self.state['config'])
+        atr=bool(config['enabled'] and config.get('action')=='atr')
+        if not trailing.get('enabled') and not atr:return
+        if atr:
+            from .atr_trailing import advance as advance_atr
+            before=owner.get('coin_pnl_trailing',new_pnl_trailing())
+            packet,error=self.atr_feed.get(self.client,symbol,config['atr_timeframe'],config['atr_period'],self.clock)
+            state,target=advance_atr(before,config,p,owner['opened_ms']/1000,trailing,base_stop,
+                                     record['instrument']['priceFilter']['tickSize'],self.clock(),packet,error)
+            owner['coin_pnl_trailing']=state;owner['atr_checkpointed']=True
+            updated=dict(trailing,atr_dynamic=True)
+            trailing_diagnostics.sample(owner,before,state,p,SimpleNamespace(coin_pnl_trailing_enabled=True,
+                coin_pnl_trailing_activation_dollars=config['activation'],coin_pnl_trailing_drop_dollars=config['drop']),self.clock(),config)
+            if state['active'] and not before.get('active'):self.event(symbol+': ATR Dynamic Action activated at +'+str(config['activation'])+' USDT')
+        else:
+            previous_active=trailing.get('active',False)
+            updated,target=advance_trailing(trailing,owner['side'],owner['entry'],owner['qty'],owner['margin'],p.get('markPrice'),base_stop,record['instrument']['priceFilter']['tickSize'])
+            if not previous_active and updated.get('active'):self.event(symbol+': trailing activated at '+str(updated['activation_pct'])+('% price gain' if updated.get('activation_basis')=='price' else '% initial-margin P&L'))
         owner['trailing']=updated
-        if not previous_active and updated.get('active'):self.event(symbol+': trailing activated at '+str(updated['activation_pct'])+('% price gain' if updated.get('activation_basis')=='price' else '% initial-margin P&L'))
         self.save()  # Keep activation and favorable peak even before any stop write.
+        self._checkpoint_atr(owner)
         if target is None:return
         mark=dec(p['markPrice'])
         if (owner['side']=='Buy' and mark<=dec(target)) or (owner['side']=='Sell' and mark>=dec(target)):
-            self._close(symbol,p,'Trailing stop retracement');return
+            if atr:
+                owner['signal_exit']='ATR Dynamic trailing stop'
+                self.state['pending_signals'].pop(symbol,None);self.state['reversals'].pop(symbol,None)
+                self.save();self._checkpoint_atr(owner)
+            self._close(symbol,p,'ATR Dynamic trailing stop' if atr else 'Trailing stop retracement');return
         if dec(target)==dec(p.get('stopLoss','0')):return
         updated['pending_stop']=target
         self.save()  # Durable intent: recover an acknowledged or ambiguous stop update.
+        self._checkpoint_atr(owner)
         failure=None
         try:
             self.client.request('POST','/v5/position/trading-stop',dict(category='linear',symbol=symbol,tpslMode='Full',positionIdx=0,stopLoss=target,slTriggerBy='MarkPrice'),private=True)
@@ -713,6 +748,7 @@ class TestnetSupervisor:
         updated.update(stop=target,pending_stop=None)
         p['stopLoss']=target
         self.save()
+        self._checkpoint_atr(owner)
         self.event(symbol+': trailing stop verified on Bybit at '+target)
 
     def _manage_take_profit(self,symbol,owner,p,record):
@@ -871,6 +907,7 @@ class TestnetSupervisor:
             if owner.get('close_link') or owner.get('signal_exit'):continue
             before=owner.get('coin_pnl_trailing',new_pnl_trailing())
             individual=owner.get('coin_trailing_config') or dollar_defaults(cfg.model_dump())
+            if individual['enabled'] and individual.get('action')=='atr':continue
             updated=advance_pnl_trailing(before,p['unrealisedPnl'],True,individual['enabled'],
                 individual['activation'],individual['drop'],self.clock())
             owner['coin_pnl_trailing']=updated
@@ -1214,12 +1251,15 @@ class TestnetSupervisor:
             # stop removal or loosen a tightened exchange stop during a method change.
             replacement['stop']=str(retained)
             owner['trailing']=replacement
-            owner['coin_trailing_config']=dict(enabled=edit.method=='dollars',activation=edit.activation_dollars,drop=edit.drop_dollars)
+            owner['coin_trailing_config']=dict(enabled=edit.method in ('dollars','atr'),activation=edit.activation_dollars,drop=edit.drop_dollars,
+                action='atr' if edit.method=='atr' else 'fixed',atr_timeframe=edit.atr_timeframe,atr_period=edit.atr_period,atr_multiplier=edit.atr_multiplier)
             owner['coin_pnl_trailing']=new_pnl_trailing()
+            if edit.method=='atr':
+                owner['coin_pnl_trailing']['cycle_started_at']=self.clock();owner['atr_checkpointed']=True
             owner['trailing_revision']=owner.get('trailing_revision',0)+1
             trailing_diagnostics.event(owner,'position_trailing_edit',self.clock(),method=edit.method,retained_stop=str(retained))
             self.event(symbol+': Trailing T/P updated for this position only; verified exchange stop retained')
-            self.save()
+            self.save();self._checkpoint_atr(owner)
         return self.snapshot()
 
     def close_all(self):
@@ -2077,5 +2117,6 @@ class TestnetSupervisor:
         self.thread=threading.Thread(target=self.run,name='thoth-testnet-risk',daemon=True);self.thread.start()
 
     def stop(self):
+        self.atr_feed.close()
         self.stop_event.set()
         if self.thread:self.thread.join(timeout=30)

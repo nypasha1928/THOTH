@@ -13,7 +13,7 @@ POLICY = dict(version=1, strategy=STRATEGY, ob_timeframe='60', sma_timeframe='30
               thresholds=THRESHOLDS, opposite_ratio='32/33', ownership='entry source',
               conflicts='skip', agreement='OB priority', allocation='shared', opposite_action='close_only')
 DEFAULTS = dict(position_value=50, max_positions=10, stop_dollars=.5,
-                coin_pnl_trailing_enabled=True, coin_pnl_trailing_activation_dollars=2,
+                coin_pnl_trailing_enabled=True, coin_pnl_trailing_action='fixed', coin_pnl_trailing_activation_dollars=2,
                 coin_pnl_trailing_drop_dollars=.1, pnl_trailing_enabled=False,
                 coin_breakeven_enabled=False, take_profit_enabled=False, trailing_enabled=False,
                 retain_open_positions=True)

@@ -1,0 +1,22 @@
+{
+  "base_commit": "92c6d2d94a1f1734613c5138c5ea983ac2d0608d",
+  "python_tests": 992,
+  "focused_atr_tests": 26,
+  "python_result": "passed",
+  "browser_checks": [
+    "check_atr_dynamic_browser.py",
+    "check_position_controls_browser.py",
+    "check_combined_strategies_browser.py",
+    "check_entry_profiles_browser.py"
+  ],
+  "viewports": [
+    1440,
+    390,
+    320
+  ],
+  "original_application_live_disabled": true,
+  "real_orders": false,
+  "production_changes": false,
+  "existing_fixed_default_preserved": true,
+  "no_profitability_claim": true
+}

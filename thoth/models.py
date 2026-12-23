@@ -131,6 +131,16 @@ class Settings(BaseModel):
     coin_pnl_trailing_enabled: bool = False
     coin_pnl_trailing_activation_dollars: float = Field(default=1,gt=0,le=1000000,allow_inf_nan=False)
     coin_pnl_trailing_drop_dollars: float = Field(default=.1,gt=0,le=1000000,allow_inf_nan=False)
+    coin_pnl_trailing_action: str = Field(default='fixed',pattern=r'^(fixed|atr)$')
+    coin_atr_timeframe: str = Field(default='1',pattern=r'^(1|5|15|30|60)$')
+    coin_atr_period: int = Field(default=14,ge=2,le=200)
+    coin_atr_multiplier: float = Field(default=2.5,gt=0,le=20,allow_inf_nan=False)
+    @model_validator(mode='after')
+    def validate_atr_method(self):
+        if self.coin_pnl_trailing_enabled and self.coin_pnl_trailing_action=='atr' and self.trailing_enabled:
+            raise ValueError('Choose ATR Dynamic Action or percentage trailing, not both')
+        return self
+
     trailing_enabled: bool = False
     trailing_activation_basis: str = Field(default='margin',pattern=r'^(price|margin)$')
     trailing_activation_pct: float = Field(default=10,ge=0,le=10000,allow_inf_nan=False)
