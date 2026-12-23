@@ -119,7 +119,7 @@ class Engine:
     def configure(self, cfg):
         if cfg.coin_pnl_trailing_enabled and cfg.coin_pnl_trailing_action=='atr':
             raise ValueError('ATR Dynamic Action requires the account supervisor, not the legacy minimal paper engine')
-        if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_sma_trend_30m','combined_sma_trend_15m','combined_sweep_choch_30m'):
+        if cfg.strategy in ('combined_ob_sma_72h_cake_ena','combined_ob1h_sma50200_30m','combined_sma_trend_30m','combined_sma_trend_15m','combined_sweep_choch_30m'):
             raise ValueError('Combined Strategies requires the account supervisor (THOTH or Lab simulated account), not the legacy minimal paper engine')
         from .crypto_ob_strength import apply_exit_preset
         cfg=apply_exit_preset(cfg)

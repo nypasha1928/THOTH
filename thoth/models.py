@@ -78,7 +78,7 @@ class EntryProfileSettings(BaseModel):
 class Settings(BaseModel):
     model_config = ConfigDict(extra='forbid')
     opposite_action: str = Field(default='reverse',pattern=r'^(reverse|close_only|ignore)$')
-    strategy: str = Field(default='sr_breakout',pattern=r'^(combined_sma_trend_30m|combined_sma_trend_15m|combined_sweep_choch_30m|combined_ob1h_sma50200_30m|sr_breakout|sma_cross|sma_7_50|price_sma50_30m_close|crypto_ob_strength_1h_close|crypto_ob_strength_1h_all50_closeonly|crypto_ob_strength_1h_volatility5m|crypto_ob_strength_sma200_closeonly|crypto_ob_strength_sma200_hours|ob_4h_second_rejection_close|ob_4h_second_rejection_trailing175|sma50_4h_first_rejection_close|crypto_ob_strength_daily_sma750_hours|trend_major_pullback_30m_close|trend_major_breakout_30m_close|major_pullback_30m_intrabar|sr_sma_7_50|sr_rsi_daily|sr_inverse_intrabar|volume_delta_intrabar|volume_delta_1h_midpoint|volume_delta_1h_midpoint_sma7_exit|volume_delta_1h_windows_sma7_14_exit|volume_delta_1h_windows_no_sma_exit|sr_rsi_volume_gate|sr_order_block_gate|sr_volume_intrabar|sr_4h_daily_unfiltered|sma_7_50_intrabar|order_block_intrabar|order_block_sr_intrabar|order_block_sr_1h|order_block_sr_1h_inverted_close|order_block_sr_1h_close|order_block_sr_1h_early|ob_sr_hour_gate|ob_sr_windows_two_direction|ob_sr_30m_close_two_direction|ob_sr_30m_delayed|sr_rsi_30m_delayed|ob_sr_minute_hourly|sr_hourly_intrabar|rsi_hourly_intrabar)$')
+    strategy: str = Field(default='sr_breakout',pattern=r'^(combined_sma_trend_30m|combined_sma_trend_15m|combined_sweep_choch_30m|combined_ob_sma_72h_cake_ena|combined_ob1h_sma50200_30m|sr_breakout|sma_cross|sma_7_50|price_sma50_30m_close|crypto_ob_strength_1h_close|crypto_ob_strength_1h_all50_closeonly|crypto_ob_strength_1h_volatility5m|crypto_ob_strength_sma200_closeonly|crypto_ob_strength_sma200_hours|ob_4h_second_rejection_close|ob_4h_second_rejection_trailing175|sma50_4h_first_rejection_close|crypto_ob_strength_daily_sma750_hours|trend_major_pullback_30m_close|trend_major_breakout_30m_close|major_pullback_30m_intrabar|sr_sma_7_50|sr_rsi_daily|sr_inverse_intrabar|volume_delta_intrabar|volume_delta_1h_midpoint|volume_delta_1h_midpoint_sma7_exit|volume_delta_1h_windows_sma7_14_exit|volume_delta_1h_windows_no_sma_exit|sr_rsi_volume_gate|sr_order_block_gate|sr_volume_intrabar|sr_4h_daily_unfiltered|sma_7_50_intrabar|order_block_intrabar|order_block_sr_intrabar|order_block_sr_1h|order_block_sr_1h_inverted_close|order_block_sr_1h_close|order_block_sr_1h_early|ob_sr_hour_gate|ob_sr_windows_two_direction|ob_sr_30m_close_two_direction|ob_sr_30m_delayed|sr_rsi_30m_delayed|ob_sr_minute_hourly|sr_hourly_intrabar|rsi_hourly_intrabar)$')
     rsi: RSISettings=Field(default_factory=RSISettings)
     volume_delta: VolumeDeltaSettings=Field(default_factory=VolumeDeltaSettings)
     order_block: OrderBlockSettings=Field(default_factory=OrderBlockSettings)
@@ -94,6 +94,8 @@ class Settings(BaseModel):
     entry_profile: EntryProfileSettings = Field(default_factory=EntryProfileSettings)
     entry_profile_preset_applied: bool = False
     combined_ob_sma_preset_applied: bool = False
+    hybrid72_preset_applied: bool = False
+    hybrid72_all_week_symbols: list[str] = Field(default_factory=lambda: ['CAKEUSDT','ENAUSDT'], max_length=50)
     ob_volatility_preset_applied: bool = False
     ob_volatility_filter_enabled: bool = True
     ob_volatility_schedule_enabled: bool = True
@@ -217,8 +219,10 @@ class Settings(BaseModel):
             self.opposite_action='close_only'
             self.sma_enabled=self.sma_7_50_filter_enabled=self.sma_exit_enabled=self.sma_ob_exit_enabled=False
             self.order_block=OrderBlockSettings(bullish_formed=True,bearish_formed=True,supply_breakout=False,demand_breakdown=False,filter_breaks=False)
-        if self.strategy in ('combined_ob1h_sma50200_30m','crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m'):
+        if self.strategy in ('combined_ob_sma_72h_cake_ena','combined_ob1h_sma50200_30m','crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m'):
             from .crypto_ob_all50 import THRESHOLDS,OFF_FIELDS
+            if len(set(self.hybrid72_all_week_symbols)) != len(self.hybrid72_all_week_symbols) or any(s not in THRESHOLDS for s in self.hybrid72_all_week_symbols):
+                raise ValueError('All-week exceptions must be unique supported strength symbols')
             unsupported=[s for s in self.symbols if s not in THRESHOLDS]
             if unsupported:raise ValueError('No tested all50 strength for '+', '.join(unsupported)+'. Choose All 50 Strength Candidates or a subset.')
             self.timeframe='60';self.opposite_action='close_only'

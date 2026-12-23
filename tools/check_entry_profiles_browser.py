@@ -49,7 +49,7 @@ try:
   browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
   page=browser.new_page(viewport={'width':1440,'height':1000});page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(f'http://127.0.0.1:{port}/#settings');page.wait_for_selector('#retainOpenPositions')
-  assert page.locator('#strategyLogic optgroup[label="Combined Strategies"] option').count()==4
+  assert page.locator('#strategyLogic optgroup[label="Combined Strategies"] option').count()==5
   for strategy,tf in [('combined_sma_trend_30m','30'),('combined_sma_trend_15m','15'),('combined_sweep_choch_30m','30')]:
    before=service.state['config']['strategy']
    page.select_option('#strategyLogic',strategy)

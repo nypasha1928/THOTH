@@ -3,10 +3,11 @@ from math import fsum, isfinite
 from .crypto_ob_all50 import THRESHOLDS, validate_entry as ob_entry, validate_exit as ob_exit
 from .ob_volatility import schedule_block as _schedule_block
 
-def schedule_block(now):
-    return 'Outside the 60-hour New York combined-strategy entry schedule' if _schedule_block(now) else None
 
 STRATEGY = 'combined_ob1h_sma50200_30m'
+HYBRID = 'combined_ob_sma_72h_cake_ena'
+STRATEGIES = (STRATEGY, HYBRID)
+HYBRID_NAME = 'OB Strength 1h + SMA 50/200 30m · 72h + CAKE/ENA All Week'
 NAME = 'OB Strength 1h + SMA 50/200 30m · 60 Hours/Week'
 POLICY = dict(version=1, strategy=STRATEGY, ob_timeframe='60', sma_timeframe='30',
               fast=50, slow=200, entry_hours=60, timezone='America/New_York',
@@ -19,10 +20,37 @@ DEFAULTS = dict(position_value=50, max_positions=10, stop_dollars=.5,
                 retain_open_positions=True)
 
 
+def policy(strategy):
+    if strategy == HYBRID:
+        return {**POLICY, 'strategy':HYBRID, 'version':2, 'entry_hours':72,
+                'all_week_defaults':['CAKEUSDT','ENAUSDT'],
+                'schedule':'original60 + Tuesday/Friday 17-21 and22-24 New York',
+                'exception_scope':'selected coins only; entry hours only; account risk gates remain'}
+    return POLICY
+
+
+def schedule_block(now, cfg=None, symbol=None):
+    if cfg is None or cfg.strategy != HYBRID:
+        return 'Outside the 60-hour New York combined-strategy entry schedule' if _schedule_block(now) else None
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    d=datetime.fromtimestamp(now,ZoneInfo('America/New_York'))
+    if not _schedule_block(now) or (d.weekday() in (1,4) and d.hour>=16):return None
+    exceptions=set(cfg.hybrid72_all_week_symbols) & set(cfg.symbols)
+    eligible_exception = symbol in exceptions if symbol is not None else bool(exceptions)
+    if eligible_exception:return None
+    return 'Outside the 72-hour New York schedule; all-week permission applies only to selected exception coins'
+
+
 def apply_preset(cfg):
-    if cfg.strategy != STRATEGY or cfg.combined_ob_sma_preset_applied:
-        return cfg
-    return type(cfg)(**{**cfg.model_dump(), **DEFAULTS, 'combined_ob_sma_preset_applied': True})
+    if cfg.strategy not in STRATEGIES:return cfg
+    flag='hybrid72_preset_applied' if cfg.strategy==HYBRID else 'combined_ob_sma_preset_applied'
+    if getattr(cfg,flag):return cfg
+    defaults={**DEFAULTS}
+    if cfg.strategy==HYBRID:
+        defaults.update(coin_pnl_trailing_activation_dollars=1,
+                        hybrid72_all_week_symbols=['CAKEUSDT','ENAUSDT'])
+    return type(cfg)(**{**cfg.model_dump(), **defaults, flag:True})
 
 
 def sma_signal(rows, now):
@@ -44,19 +72,19 @@ def sma_signal(rows, now):
                 closed_at=expected+1800, closes=closes)
 
 
-def observation(symbol, ob, rows, now):
+def observation(symbol, ob, rows, now, strategy=STRATEGY):
     boundary=int(now)//1800*1800
     candidates={};errors={}
     if ob is not None:
         evidence=ob['crypto_ob_strength']
         if evidence['closed_at']==int(now)//3600*3600:
             candidates['OB']=dict(side=ob['signal'],
-                entry_context={'combined':dict(component='OB',closed_at=evidence['closed_at'],strategy=STRATEGY,symbol=evidence['symbol']),
+                entry_context={'combined':dict(component='OB',closed_at=evidence['closed_at'],strategy=strategy,symbol=evidence['symbol']),
                                'crypto_ob_strength':evidence})
         else:errors['OB']='Latest CLOSED1h OB evidence unavailable'
     else:errors['OB']='Hourly source unavailable'
     try:
-        sma={**sma_signal(rows,now),'strategy':STRATEGY,'symbol':symbol}
+        sma={**sma_signal(rows,now),'strategy':strategy,'symbol':symbol}
         candidates['SMA']=dict(side=sma['side'],entry_context={'combined':sma})
     except (ValueError,TypeError,KeyError) as exc:errors['SMA']=str(exc)
     if not candidates:raise ValueError('Both combined-strategy sources unavailable')
@@ -64,10 +92,10 @@ def observation(symbol, ob, rows, now):
                 combined_candidates=candidates,combined_block_entries=bool(errors),source_errors=errors)
 
 
-def validate(symbol, side, context, now, *, exit=False):
+def validate(symbol, side, context, now, *, exit=False, strategy=STRATEGY):
     source = (context or {}).get('combined') or {}
     if (source.get('component') not in ('OB','SMA') or side not in ('Long','Short')
-            or source.get('strategy')!=STRATEGY or source.get('symbol')!=symbol):
+            or source.get('strategy')!=strategy or strategy not in STRATEGIES or source.get('symbol')!=symbol):
         raise ValueError('Combined strategy source evidence required')
     duration=3600 if source['component']=='OB' else 1800
     expected=int(now)//(duration if exit else 1800)*(duration if exit else 1800)
@@ -85,7 +113,7 @@ def validate(symbol, side, context, now, *, exit=False):
     return source
 
 
-def select(symbol, packet, owner, now):
+def select(symbol, packet, owner, now, cfg=None):
     """Choose exits by owner; flat conflicts skip, same-side agreement belongs to OB."""
     candidates = packet.get('combined_candidates') or {}
     eligible = {}
@@ -94,14 +122,14 @@ def select(symbol, packet, owner, now):
         if owner and (owner.get('combined') or {}).get('component') != component:
             continue
         try:
-            validate(symbol,item.get('side'),item.get('entry_context'),now,exit=bool(owner))
+            validate(symbol,item.get('side'),item.get('entry_context'),now,exit=bool(owner),strategy=cfg.strategy if cfg else STRATEGY)
         except (ValueError,TypeError,KeyError):
             continue
         eligible[component] = item
     chosen = None
     if owner:
         chosen = next(iter(eligible.values()),None)
-    elif not packet.get('combined_block_entries') and not schedule_block(now):
+    elif not packet.get('combined_block_entries') and not schedule_block(now,cfg,symbol):
         sides = {item['side'] for item in eligible.values()}
         if len(sides) == 1:
             chosen = eligible.get('OB') or eligible.get('SMA')
@@ -109,8 +137,8 @@ def select(symbol, packet, owner, now):
             'entry_context':chosen.get('entry_context') if chosen else None}
 
 
-def ordered(observations, owned, now, symbols):
-    packets = {s:select(s,p,owned.get(s),now) for s,p in observations.items()}
+def ordered(observations, owned, now, symbols, cfg=None):
+    packets = {s:select(s,p,owned.get(s),now,cfg) for s,p in observations.items()}
     rank = {s:i for i,s in enumerate(symbols)}
     return dict(sorted(packets.items(),key=lambda item:(
         0 if item[0] in owned else 1 if (item[1].get('entry_context') or {}).get('combined',{}).get('component')=='OB' else 2,
