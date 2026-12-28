@@ -75,3 +75,10 @@ The original checkout, existing three Compose files, Caddy routes, account
 volume and credential mounts must be preserved during any later deployment.
 No CSS or stylesheet changes are included.
 THOTH-customer, Review and Lab are not updated by this branch.
+
+## Script-loading correction
+
+The three added scripts now use defer, matching app.js and the existing helpers.
+Their URLs use cache version rebuild-2. Four regression tests verify deferred
+execution, dependency order, cache version and asset presence. Authentication,
+trading code, CSS and deployment configuration are unchanged by this correction.
