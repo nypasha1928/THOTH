@@ -27,7 +27,7 @@ class FeedAdapter:
         cfg.automatic_paper=bool(state['management'] and self.supervisor.client)
         # The feed continues observing selected symbols during pauses to avoid
         # replaying signals that happened while entries were blocked.
-        return dict(settings=cfg.model_dump(),status='running' if cfg.automatic_paper else 'paused',positions=[{'symbol':s,**({'retained':bool(o.get('retained_group')) and not getattr(self.supervisor,'_retained_view',False)} if cfg.strategy in ('combined_ob_sma_72h_cake_ena','combined_ob1h_sma50200_30m','combined_sma_trend_30m','combined_sma_trend_15m','combined_sweep_choch_30m') else {})} for s,o in state['owned'].items()])
+        return dict(settings=cfg.model_dump(),status='running' if cfg.automatic_paper else 'paused',positions=[{'symbol':s,**({'retained':bool(o.get('retained_group')) and not getattr(self.supervisor,'_retained_view',False)} if cfg.strategy in ('combined_ob_sma_72h_cake_ena','ob_strength_72h_50','combined_ob1h_sma50200_30m','combined_sma_trend_30m','macd_daily_open_thursday','combined_sma_trend_15m','combined_sweep_choch_30m') else {})} for s,o in state['owned'].items()])
 
     def market_cycle(self,cfg,observations):
         cfg={**cfg,'automatic_paper':False}
@@ -173,7 +173,7 @@ class FeedAdapter:
     def fetch(self,symbol,interval):
         if not self.supervisor.client:raise ValueError('Testnet is not connected')
         cfg=Settings(**{k:v for k,v in self.supervisor.load()['config'].items() if k in Settings.model_fields})
-        if cfg.strategy in ('combined_sma_trend_30m','combined_sma_trend_15m','combined_sweep_choch_30m'):
+        if cfg.strategy in ('combined_sma_trend_30m','macd_daily_open_thursday','combined_sma_trend_15m','combined_sweep_choch_30m'):
             from .entry_profiles import CLOCKS,SWEEP
             allowed=(cfg.timeframe,CLOCKS[cfg.timeframe][0 if cfg.strategy==SWEEP else 1])
             if interval not in allowed:raise ValueError('Wrong entry profile source clock')
@@ -189,7 +189,7 @@ class FeedAdapter:
             rows,status=recover(path,symbol,interval,rows,self.supervisor.client.candles,self.supervisor.clock())
             self.history_recovery[symbol]=status
             return rows
-        if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):
+        if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):
             if interval=='60':return self.closed_hour_inputs(symbol)
             if interval=='30':return self.staged_primary_inputs(symbol,'30')
             raise ValueError('Combined strategy requires 1h and 30m feeds')

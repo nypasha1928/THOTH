@@ -4,7 +4,7 @@ The dashboard must explicitly activate testnet orders; credentials, a password,
 a dedicated account acknowledgement and a server-side feature flag are required.
 After a restart only risk management resumes; new entries need manual activation.
 """
-from .entry_profiles import STRATEGIES as ENTRY_PROFILES,validate as validate_profile
+from .entry_profiles import ALL_STRATEGIES as ENTRY_PROFILES,validate as validate_profile
 from .position_controls import dollar_defaults, position_view
 from types import SimpleNamespace
 from .rejection_profiles import STRATEGIES as REJECTION_STRATEGIES, OB_STRATEGIES, SMA_FIRST
@@ -207,7 +207,7 @@ class TestnetSupervisor:
                 window_ends_at=int(self.clock())//3600*3600+s['config'].get('minute_entry_window_minutes',5)*60,
                 resets_at=(int(self.clock())//3600+1)*3600),
             'server_time':self.clock(),
-            'closing':bool(s.get('flatten_reason') or s.get('schedule_exit',{}).get('active')),'environment':self.environment,'enabled_on_server':self.enabled,'live_supported':self.environment=='live',
+            'selective_basket':s.get('selective_basket',{}),'closing':bool(s.get('flatten_reason') or s.get('schedule_exit',{}).get('active') or s.get('selective_basket',{}).get('active')),'environment':self.environment,'enabled_on_server':self.enabled,'live_supported':self.environment=='live',
             'risk':{k:s['risk'][k] for k in ('day','baseline','baseline_ms','peak','peak_ms','last_sample','loss_allowance','loss_used','remaining','remaining_pct','stop_equity','loss_pct','streak','pause_until','symbols','daily_stop','baseline_required','portfolio_stop')},
             'execution': [{'symbol':r['payload']['symbol'],'phase':r['phase'],'reason':r['result'].get('reason',''),'protection_error':r['result'].get('protection_error')} for r in self.journal.records()] if self.journal else []}
 
@@ -241,12 +241,14 @@ class TestnetSupervisor:
         cfg=apply_exit_preset(cfg)
         with self.lock:
             self.state=self.load()
+            if self.state.get('selective_basket',{}).get('active'):
+                raise ValueError('Wait for selective combined exits to settle before editing settings')
             if self.state['entries']:raise ValueError('Pause '+self.label+' entries before editing settings')
             from .tradfi import EXCLUDED_SYMBOLS
             changing=cfg.strategy!=self.state['config']['strategy'] or cfg.timeframe!=self.state['config']['timeframe']
             if cfg.strategy in ENTRY_PROFILES or self.state['config']['strategy'] in ENTRY_PROFILES:
                 changing=changing or strategy_fingerprint(cfg)!=strategy_fingerprint(self.state['config'])
-            if changing and (cfg.strategy in ENTRY_PROFILES or self.state['config']['strategy'] in ENTRY_PROFILES or cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena') or self.state['config']['strategy'] in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena')):
+            if changing and (cfg.strategy in ENTRY_PROFILES or self.state['config']['strategy'] in ENTRY_PROFILES or cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50') or self.state['config']['strategy'] in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50')):
                 cfg.retain_open_positions=True
             handing_over=bool(cfg.retain_open_positions and changing and self.state['owned'])
             if any(s not in cfg.symbols and s not in EXCLUDED_SYMBOLS and not self.state['owned'][s].get('retained_group')
@@ -312,7 +314,7 @@ class TestnetSupervisor:
                         gate.update(phase='waiting',direction=None,armed_at=None,sources=[],primary_timeframe=None)
             self.state['delayed_30m']={}
             self.state['rate_limit_resume']=False
-            pnl_keys=('pnl_trailing_enabled','pnl_trailing_activation_dollars','pnl_trailing_drop_dollars')
+            pnl_keys=('pnl_trailing_enabled','pnl_trailing_activation_dollars','pnl_trailing_drop_dollars','pnl_trailing_close_scope','pnl_trailing_min_gain_percent','pnl_trailing_fee_bps','pnl_trailing_slippage_bps')
             if any(self.state['config'][key]!=getattr(cfg,key) for key in pnl_keys) and not self.state['pnl_trailing']['triggered']:
                 self.state['pnl_trailing']=new_pnl_trailing()
                 self.event('Open P&L trailing settings changed; a new trailing cycle starts at the next verified position sample')
@@ -922,6 +924,8 @@ class TestnetSupervisor:
             self.save()
 
     def _manage_pnl_trailing(self,active,cfg):
+        from .selective_basket import manage, start
+        if manage(self,active):return
         before=self.state['pnl_trailing']
         # positions() is a fresh verified, ownership-checked account read.
         # Include winners AND losers exactly as the Open LIVE P&L card does.
@@ -932,6 +936,9 @@ class TestnetSupervisor:
         if updated['active'] and not before['active']:
             self.event('Open P&L trailing activated at '+updated['current']+' USDT')
         if updated['triggered'] and not before['triggered']:
+            if cfg.pnl_trailing_close_scope != 'all':
+                start(self,active,cfg)
+                return
             # Persist the close-all obligation BEFORE cancellation/close requests.
             # Existing flatten reconciliation handles late entry fills and retries.
             if not self.state['flatten_reason']:self.state['flatten_reason']='Open P&L trailing stop'
@@ -984,13 +991,20 @@ class TestnetSupervisor:
                 self.event('Equity trailing pause expired; '+('previously enabled entries resumed; waiting for NEW signals' if resume else 'entries remain paused'))
 
     def _schedule_entry_reason(self,cfg,symbol=None):
+        if cfg.strategy == "macd_daily_open_thursday":
+            from .macd_daily_open import schedule_block as macd_schedule
+            reason=macd_schedule(cfg,self.clock())
+            if reason:return reason
+        from .selective_basket import blocked
+        if blocked(self.state,self.clock()):
+            return 'Selective combined exit: waiting for settlement'
         if self.state.get('schedule_exit',{}).get('active'):
             return 'Scheduled daily cutoff: closing positions; waiting for confirmed flat and settlement'
         if cfg.strategy in ENTRY_PROFILES and cfg.entry_profile.schedule_enabled:
             from .entry_profiles import schedule_block
             reason=schedule_block(self.clock())
             if reason:return reason
-        if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):
+        if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):
             from .combined_ob_sma import schedule_block
             reason=schedule_block(self.clock(),cfg,symbol)
             if reason:return reason
@@ -1002,10 +1016,22 @@ class TestnetSupervisor:
 
     def _schedule_status(self,state):
         result=schedule_status(TestnetSettings(**state['config']),self.clock())
-        if state['config']['strategy'] in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena') or (state['config']['strategy'] in ENTRY_PROFILES and state['config'].get('entry_profile',{}).get('schedule_enabled',True)):
+        if state['config']['strategy'] == "macd_daily_open_thursday" and state['config'].get('entry_profile',{}).get('schedule_enabled',True):
+            from .macd_daily_open import schedule_block as macd_schedule
+            cfg=TestnetSettings(**state['config'])
+            reason=macd_schedule(cfg,self.clock())
+            result.update(enabled=True,applies=True,macd_thursday=True,
+                          combined_60_hours=False,combined_72_hours=False,
+                          hours_per_week=24,all_week_symbols=[])
+            if reason:
+                boundary=int(self.clock())//3600*3600
+                next_open=next((boundary+i*3600 for i in range(1,169)
+                                if not macd_schedule(cfg,boundary+i*3600)),None)
+                result.update(blocked=True,reason=reason,next_open_at=next_open)
+        elif state['config']['strategy'] in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50') or (state['config']['strategy'] in ENTRY_PROFILES and state['config'].get('entry_profile',{}).get('schedule_enabled',True)):
             from .combined_ob_sma import schedule_block
             cfg=TestnetSettings(**state['config'])
-            hybrid=cfg.strategy=='combined_ob_sma_72h_cake_ena'
+            hybrid=cfg.strategy in ('combined_ob_sma_72h_cake_ena','ob_strength_72h_50')
             reason=schedule_block(self.clock(),cfg)
             result.update(enabled=True,applies=True,combined_60_hours=not hybrid,combined_72_hours=hybrid,
                           all_week_symbols=sorted(set(cfg.hybrid72_all_week_symbols)&set(cfg.symbols)) if hybrid else [])
@@ -1475,7 +1501,7 @@ class TestnetSupervisor:
                 try:self.monitor()
                 except Exception as exc:self._monitor_failure(exc)
             identity=getattr(self,'_signal_namespace',None) or hashlib.sha256(json.dumps(cfg,sort_keys=True).encode()).hexdigest()[:16]
-            if current.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):
+            if current.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):
                 from .combined_ob_sma import ordered
                 observations=ordered(observations,self.state['owned'],self.clock(),current.symbols,current)
                 for symbol,packet in observations.items():
@@ -1517,7 +1543,7 @@ class TestnetSupervisor:
                     try:validate_profile(current,symbol,observation['signal'],entry_context,self.clock(),exit=bool(self.state['owned'].get(symbol)))
                     except ValueError as exc:
                         self._signal_decision(symbol,'skipped: '+str(exc),observation);continue
-                if current.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):
+                if current.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):
                     from .combined_ob_sma import validate
                     try:validate(symbol,observation['signal'],entry_context,self.clock(),exit=bool(self.state['owned'].get(symbol)),strategy=current.strategy,cfg=current)
                     except ValueError as exc:
@@ -1559,7 +1585,7 @@ class TestnetSupervisor:
                         self._signal_decision(symbol,'skipped: same-direction position already open',observation);continue
                     if not getattr(self,'_retained_view',False) and current.strategy in ('volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit') and (len(self.state['owned'])>=current.max_positions or self._reversal_block_reason(symbol)):
                         self._signal_decision(symbol,'skipped: replacement entry unavailable; existing exits remain active',observation);continue
-                    reason='Opposite original entry-profile signal (close only)' if current.strategy in ENTRY_PROFILES else 'Opposite '+owner['combined']['component']+' signal (combined strategy; close only)' if current.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena') else 'Opposite CLOSED 1h OB · 3.03% lower exit strength (close only)' if current.strategy in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours') else 'Opposite strength-qualified CLOSED 1h Order Block formation' if current.strategy=='crypto_ob_strength_1h_close' else 'Opposite CLOSED 15m-confirmed 30m Major bounce/rejection' if current.strategy=='major_pullback_30m_intrabar' else 'Opposite CLOSED 30m trend-aligned Major breakout' if current.strategy=='trend_major_breakout_30m_close' else 'Opposite CLOSED 30m trend-aligned Major pullback' if current.strategy=='trend_major_pullback_30m_close' else 'Opposite CLOSED 30m price / SMA50 cross' if current.strategy=='price_sma50_30m_close' else 'Opposite delayed CLOSED 30m signal' if current.strategy in DELAYED_STRATEGIES else ('Third CLOSED 1m direction (close only)' if observation.get('two_direction_action')=='exit' else 'Second CLOSED 1m direction (reverse)') if current.strategy==CLOSED_TWO_DIRECTION else ('Third 1m Order Block / S/R direction (close only)' if observation.get('two_direction_action')=='exit' else 'Second 1m Order Block / S/R direction (reverse)') if current.strategy in TWO_DIRECTION_STRATEGIES else 'Opposite :30 Volume Delta signal' if current.strategy in ('volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit') else 'Opposite CLOSED 1m Order Block / S/R signal' if current.strategy==HOUR_GATE else 'Opposite 1m Order Block / S/R signal' if current.strategy=='ob_sr_minute_hourly' else 'Opposite SMA 7/50 intrabar crossover' if current.strategy=='sma_7_50_intrabar' else 'Opposite 4h/Daily S/R breakout or bounce/rejection' if current.strategy=='sr_4h_daily_unfiltered' else 'Opposite S/R volume signal' if current.strategy=='sr_volume_intrabar' else 'Opposite Order Block / S/R signal' if current.strategy in ('order_block_sr_intrabar','order_block_sr_1h','order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early') else 'Opposite Order Block signal' if current.strategy in (ORDER_BLOCK_STRATEGY,'order_block_intrabar') else 'Opposite Volume Delta signal' if current.strategy in ('sma_7_50_intrabar','sr_volume_intrabar','sr_4h_daily_unfiltered','volume_delta_intrabar','volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit','order_block_intrabar','order_block_sr_intrabar','order_block_sr_1h','order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early',*STAGED_STRATEGIES) else 'Opposite inverse S/R signal' if current.strategy=='sr_inverse_intrabar' else 'Opposite Daily S/R or RSI signal' if current.strategy=='sr_rsi_daily' else 'Opposite RSI signal' if current.strategy=='rsi_hourly_intrabar' else 'Opposite combined S/R or SMA 7/50 signal' if current.strategy=='sr_sma_7_50' else 'Opposite SMA crossover' if current.strategy in ('sma_cross','sma_7_50') else 'Opposite breakout'
+                    reason='Opposite original entry-profile signal (close only)' if current.strategy in ENTRY_PROFILES else 'Opposite '+owner['combined']['component']+' signal (combined strategy; close only)' if current.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50') else 'Opposite CLOSED 1h OB · 3.03% lower exit strength (close only)' if current.strategy in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours') else 'Opposite strength-qualified CLOSED 1h Order Block formation' if current.strategy=='crypto_ob_strength_1h_close' else 'Opposite CLOSED 15m-confirmed 30m Major bounce/rejection' if current.strategy=='major_pullback_30m_intrabar' else 'Opposite CLOSED 30m trend-aligned Major breakout' if current.strategy=='trend_major_breakout_30m_close' else 'Opposite CLOSED 30m trend-aligned Major pullback' if current.strategy=='trend_major_pullback_30m_close' else 'Opposite CLOSED 30m price / SMA50 cross' if current.strategy=='price_sma50_30m_close' else 'Opposite delayed CLOSED 30m signal' if current.strategy in DELAYED_STRATEGIES else ('Third CLOSED 1m direction (close only)' if observation.get('two_direction_action')=='exit' else 'Second CLOSED 1m direction (reverse)') if current.strategy==CLOSED_TWO_DIRECTION else ('Third 1m Order Block / S/R direction (close only)' if observation.get('two_direction_action')=='exit' else 'Second 1m Order Block / S/R direction (reverse)') if current.strategy in TWO_DIRECTION_STRATEGIES else 'Opposite :30 Volume Delta signal' if current.strategy in ('volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit') else 'Opposite CLOSED 1m Order Block / S/R signal' if current.strategy==HOUR_GATE else 'Opposite 1m Order Block / S/R signal' if current.strategy=='ob_sr_minute_hourly' else 'Opposite SMA 7/50 intrabar crossover' if current.strategy=='sma_7_50_intrabar' else 'Opposite 4h/Daily S/R breakout or bounce/rejection' if current.strategy=='sr_4h_daily_unfiltered' else 'Opposite S/R volume signal' if current.strategy=='sr_volume_intrabar' else 'Opposite Order Block / S/R signal' if current.strategy in ('order_block_sr_intrabar','order_block_sr_1h','order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early') else 'Opposite Order Block signal' if current.strategy in (ORDER_BLOCK_STRATEGY,'order_block_intrabar') else 'Opposite Volume Delta signal' if current.strategy in ('sma_7_50_intrabar','sr_volume_intrabar','sr_4h_daily_unfiltered','volume_delta_intrabar','volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit','order_block_intrabar','order_block_sr_intrabar','order_block_sr_1h','order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early',*STAGED_STRATEGIES) else 'Opposite inverse S/R signal' if current.strategy=='sr_inverse_intrabar' else 'Opposite Daily S/R or RSI signal' if current.strategy=='sr_rsi_daily' else 'Opposite RSI signal' if current.strategy=='rsi_hourly_intrabar' else 'Opposite combined S/R or SMA 7/50 signal' if current.strategy=='sr_sma_7_50' else 'Opposite SMA crossover' if current.strategy in ('sma_cross','sma_7_50') else 'Opposite breakout'
                     if current.strategy in ('crypto_ob_strength_sma200_closeonly','crypto_ob_strength_sma200_hours','crypto_ob_strength_daily_sma750_hours','crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m'):
                         self.state['pending_signals'].pop(symbol,None);self.state['reversals'].pop(symbol,None)
                         owner['crypto_ob_strength']={**(owner.get('crypto_ob_strength') or {}),'exit_evidence':deepcopy(entry_context['crypto_ob_strength'])}
@@ -1585,7 +1611,7 @@ class TestnetSupervisor:
                     self._signal_decision(symbol,'skipped: '+hour_block,observation);continue
                 if self._sr_volume_window_used(symbol,current):
                     self._signal_decision(symbol,'skipped: one entry per coin per 4-hour candle already used',observation);continue
-                if current.strategy in ('combined_ob_sma_72h_cake_ena','combined_ob1h_sma50200_30m',*ENTRY_PROFILES) and len(self.state['owned'])>=current.max_positions:
+                if current.strategy in ('combined_ob_sma_72h_cake_ena','ob_strength_72h_50','combined_ob1h_sma50200_30m',*ENTRY_PROFILES) and len(self.state['owned'])>=current.max_positions:
                     self._signal_decision(symbol,'skipped: shared position cap reached',observation);continue
                 if self.state['entries'] and self.state['status']=='running' and symbol not in self.state['blocked_symbols'] and not symbol_paused(self.state['risk'],symbol,current,self.clock()):
                     self.state['pending_signals'][symbol]=dict(side=observation['signal'],time=stamp,identity=identity,context=entry_context)
@@ -1764,7 +1790,7 @@ class TestnetSupervisor:
                 expected=int(self.clock())//3600*3600-3600
                 if not context or context.get('closed_signal_bar')!=expected:
                     raise ValueError('Entry signal is not from the latest CLOSED 1h candle')
-            if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):
+            if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):
                 from .combined_ob_sma import validate
                 validate(symbol,side,context,self.clock(),strategy=cfg.strategy,cfg=cfg)
             if cfg.strategy in REJECTION_STRATEGIES:
@@ -1847,7 +1873,7 @@ class TestnetSupervisor:
                 metadata['thoth_entry_sources']=['entry_profile:'+cfg.strategy]
                 metadata['thoth_entry_timeframe']=cfg.timeframe
                 metadata['thoth_exit_timeframe']=cfg.timeframe
-            if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):
+            if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):
                 metadata['thoth_combined']=deepcopy(context['combined'])
                 metadata['thoth_entry_sources']=['combined:'+context['combined']['component']]
                 metadata['thoth_entry_timeframe']=metadata['thoth_exit_timeframe']='60' if context['combined']['component']=='OB' else '30'
@@ -2019,7 +2045,7 @@ class TestnetSupervisor:
                     except ValueError as exc:return str(exc)
                     except Exception:return 'Fresh Order Block retest entry quote unavailable'
                     return None
-            if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena'):
+            if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):
                 def guard():
                     reason=self._schedule_entry_reason(cfg,symbol)
                     if reason:return reason
@@ -2063,7 +2089,7 @@ class TestnetSupervisor:
 
     def _drain(self,cfg):
         for symbol,intent in list(self.state['pending_signals'].items()):
-            if cfg.strategy in ('combined_ob_sma_72h_cake_ena','combined_ob1h_sma50200_30m',*ENTRY_PROFILES) and (len(self.state['owned'])>=cfg.max_positions or not 0<=self.clock()-intent['time']<=90):
+            if cfg.strategy in ('combined_ob_sma_72h_cake_ena','ob_strength_72h_50','combined_ob1h_sma50200_30m',*ENTRY_PROFILES) and (len(self.state['owned'])>=cfg.max_positions or not 0<=self.clock()-intent['time']<=90):
                 del self.state['pending_signals'][symbol];continue
             scheduled=self._schedule_entry_reason(cfg,symbol)
             if scheduled:

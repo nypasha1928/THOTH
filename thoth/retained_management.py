@@ -15,7 +15,7 @@ RUNTIME_KEYS=('cursors','entry_gates','delayed_30m','early_entry_windows',
               'sr_volume_entry_windows','minute_hour_entries')
 ACCOUNT_FIELDS=('daily_loss_pct','daily_resume_automatic','portfolio_loss_enabled','portfolio_loss_pct',
  'portfolio_loss_basis','loss_streak_scope','consecutive_losses','pause_minutes',
- 'pnl_trailing_enabled','pnl_trailing_activation_dollars','pnl_trailing_drop_dollars',
+ 'pnl_trailing_enabled','pnl_trailing_activation_dollars','pnl_trailing_drop_dollars','pnl_trailing_close_scope','pnl_trailing_min_gain_percent','pnl_trailing_fee_bps','pnl_trailing_slippage_bps',
  'equity_trailing_resume_automatic','daily_equity_trailing_enabled','daily_equity_trailing_drop_dollars',
  'three_day_equity_trailing_enabled','three_day_equity_trailing_drop_dollars',
  'weekly_equity_trailing_enabled','weekly_equity_trailing_drop_dollars')

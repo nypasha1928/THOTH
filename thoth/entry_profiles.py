@@ -15,10 +15,16 @@ VERSION=1
 PARAM_DEFAULTS=dict(fast=50,slow=200,trend=200,pivot_bars=3,sweep_bars=6,expiry_bars=8,schedule_enabled=True,trend_filter_enabled=True,sma_entry_mode='cross')
 
 def apply_preset(cfg):
+    if cfg.strategy == 'macd_daily_open_thursday':
+        from . import macd_daily_open as _macd
+        return _macd.apply_preset(cfg)
     if cfg.strategy not in STRATEGIES or cfg.entry_profile_preset_applied:return cfg
     return type(cfg)(**{**cfg.model_dump(),**DEFAULTS,'timeframe':'15' if cfg.strategy==SMA15 else '30',
                        'entry_profile':dict(PARAM_DEFAULTS),'entry_profile_preset_applied':True})
 
+    if cfg.strategy == 'macd_daily_open_thursday':
+        from . import macd_daily_open as _macd
+        return _macd.parameters(cfg)
 def parameters(cfg):return cfg.entry_profile.model_dump()
 def identity(cfg):
     return dict(version=VERSION,strategy=cfg.strategy,timeframe=cfg.timeframe,parameters=parameters(cfg))
@@ -78,6 +84,9 @@ def pullback_signal(rows,p,duration):
 
 
 def sma_observation(cfg,symbol,source,higher,now,higher_error=None):
+    if cfg.strategy == 'macd_daily_open_thursday':
+        from . import macd_daily_open as _macd
+        return _macd.observation(cfg,symbol,source,now)
     p=parameters(cfg);rows=closed_rows(source,cfg.timeframe,now,p['slow']+1);duration=interval_seconds(cfg.timeframe)
     raw_side=cross(rows,p['fast'],p['slow']);boundary=rows[-1]['time']+duration
     side,origin=pullback_signal(rows,p,duration) if p['sma_entry_mode']=='pullback' else (raw_side,boundary)
@@ -175,6 +184,9 @@ def sweep_observation(cfg,symbol,source,lower,now,tracker=None):
     return dict(time=boundary,mark=lower[-1]['close'],signal=None,entry_side=entry,exit_side=evidence['exit_side'],entry_context={'entry_profile':evidence},source_errors={}),track
 
 def validate(cfg,symbol,side,context,now,*,exit=False):
+    if cfg.strategy == 'macd_daily_open_thursday':
+        from . import macd_daily_open as _macd
+        return _macd.validate(cfg,symbol,side,context,now,exit=exit)
     d=(context or {}).get('entry_profile') or {};p=parameters(cfg);duration=interval_seconds(cfg.timeframe)
     if d.get('identity')!=identity(cfg) or d.get('symbol')!=symbol or side not in ('Long','Short'):raise ValueError('Entry profile evidence mismatch')
     if cfg.strategy in (SMA30,SMA15):
@@ -221,7 +233,7 @@ def ordered(cfg,observations,owned,now):
     result={};rank={s:i for i,s in enumerate(cfg.symbols)}
     for symbol,packet in sorted(observations.items(),key=lambda x:(x[0] not in owned,rank.get(x[0],len(rank)),x[0])):
         owner=owned.get(symbol);side=packet.get('exit_side') if owner else packet.get('entry_side')
-        if not owner and (packet.get('block_entries') or (cfg.entry_profile.schedule_enabled and schedule_block(now))):side=None
+        if not owner and (packet.get('block_entries') or (cfg.entry_profile.schedule_enabled and profile_schedule_block(cfg,now))):side=None
         if side:
             try:validate(cfg,symbol,side,packet.get('entry_context'),now,exit=bool(owner))
             except (ValueError,KeyError,TypeError):side=None
@@ -246,6 +258,9 @@ def sweep_source_only(cfg,symbol,source,now,tracker=None,error='Retest feed unav
                 entry_context={'entry_profile':proof},source_errors={'confirmation':error}),track
 
 def reference(cfg,rows,interval,now):
+    if cfg.strategy == 'macd_daily_open_thursday':
+        from . import macd_daily_open as _macd
+        return _macd.reference(cfg,rows,interval,now)
     """Display-only source arrows. HTF permission and retests are not invented on a single chart."""
     duration=interval_seconds(interval);closed=[r for r in rows if r['time']+duration<=now];out=[]
     p=parameters(cfg);machine=StructureState(interval,p['pivot_bars'],p['sweep_bars']) if cfg.strategy==SWEEP else None
@@ -258,3 +273,12 @@ def reference(cfg,rows,interval,now):
         out.append(dict(time=row['time'],close=row['close'],levels={},sma=None,signal=side,conflict=False,
                         entry_sources=['entry_profile:source_reference'] if side else [],entry_profile_reference=True))
     return out
+
+ALL_STRATEGIES = (*STRATEGIES, "macd_daily_open_thursday")
+NAMES["macd_daily_open_thursday"] = "MACD 30m + Daily Open · Thursday"
+
+def profile_schedule_block(cfg, now):
+    if cfg.strategy == "macd_daily_open_thursday":
+        from .macd_daily_open import schedule_block as macd_schedule
+        return macd_schedule(cfg,now)
+    return schedule_block(now)
