@@ -94,3 +94,18 @@ The UI fixture now models the saved-settings reset behavior and uses the actual
 draft bridge and native configuration-source expression. Its 42 control checks
 pass. Script-loading tests pass with updated cache versions. This correction
 does not change trading logic, account data, CSS or deployment configuration.
+
+## Combined trailing mobile width
+
+Scoped width constraints prevent the new Combined Trailing select and numeric
+fields from expanding their settings column. Labels can wrap, and controls use
+border-box sizing within the available width. Existing colors, other sections
+and trading logic are unchanged. The stylesheet URL is versioned for refresh.
+Confirmation on the user's mobile screen is still required.
+
+## Required update-workflow follow-up
+
+Still pending: a repeatable guarded updater, external research-data backups,
+and real-browser release checks covering selection, editing, saving, refresh
+and mobile viewport overflow. These must be prepared and tested separately;
+they are not claimed as implemented by this release.

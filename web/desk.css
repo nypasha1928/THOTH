@@ -62,3 +62,24 @@ main,header{max-width:1440px}.grid{grid-template-columns:minmax(0,2.5fr) minmax(
 .symbol-choice{cursor:pointer}.symbol-choice:has(input:disabled){cursor:not-allowed;opacity:.6}
 .symbol-choice span{display:inline-block;padding:8px 4px}
 #saveSymbols:disabled,#settings button.primary:disabled{opacity:.45;cursor:default}
+
+/* Combined trailing controls: prevent intrinsic mobile overflow. */
+#settings label[for="pnl_trailing_close_scope"],
+#settings label[for="pnl_trailing_min_gain_percent"],
+#settings label[for="pnl_trailing_fee_bps"],
+#settings label[for="pnl_trailing_slippage_bps"] {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#settings #pnl_trailing_close_scope,
+#settings #pnl_trailing_min_gain_percent,
+#settings #pnl_trailing_fee_bps,
+#settings #pnl_trailing_slippage_bps {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
