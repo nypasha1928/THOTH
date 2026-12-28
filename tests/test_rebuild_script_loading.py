@@ -36,7 +36,7 @@ class ScriptLoadingTests(unittest.TestCase):
     def test_cache_version_is_updated(self):
         for name in NEW:
             self.assertEqual(parse_qs(urlsplit(self.by_name[name]["src"]).query).get("v"),
-                             ["rebuild-2"])
+                             ["rebuild-3" if name=="rebuild-presets.js" else "rebuild-2"])
 
     def test_new_scripts_exist(self):
         for name in NEW:

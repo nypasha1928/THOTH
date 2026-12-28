@@ -57,14 +57,19 @@
   function choose(key) {
     const preset=presets[key];
     if (!preset) return;
-    const lists=structuredClone(formDraft.saved_symbol_lists||{});
+    const previous=collect();
+    const lists=structuredClone(previous.saved_symbol_lists||{});
     lists.crypto_ob_all50_candidates=[...preset.symbols];
-    formDraft={...formDraft,...structuredClone(preset.settings),
+    const draft={...previous,...structuredClone(preset.settings),
       symbols:[...preset.symbols],saved_symbol_lists:lists,
       active_symbol_list:'crypto_ob_all50_candidates'};
-    dirty=true;
-    renderSettings();
-    if (typeof syncSettingsSaveButtons==='function') syncSettingsSaveButtons();
+    try {
+      renderSettingsDraft(draft);
+    } catch (error) {
+      if (typeof message==='function')
+        message('Could not apply strategy draft: '+error.message);
+      throw error;
+    }
   }
 
   function mount() {

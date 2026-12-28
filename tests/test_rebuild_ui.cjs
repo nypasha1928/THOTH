@@ -26,6 +26,14 @@ w.formDraft={
  coin_pnl_trailing_activation_dollars:2,coin_pnl_trailing_drop_dollars:.1,
  pnl_trailing_drop_dollars:.1,entry_profile:{schedule_enabled:true}};
 w.dirty=false;
+w.savedSettings=structuredClone(w.formDraft);
+w.current=()=>({settings:w.savedSettings});
+const bridgeStart=app.indexOf('let settingsDraftOverride=null;');
+const bridgeEnd=app.indexOf('function renderSettings(){',bridgeStart);
+check(bridgeStart>=0&&bridgeEnd>bridgeStart,'Native draft rendering bridge exists');
+const sourceExpression=app.slice(bridgeEnd).match(/const c=([^;]+);/)[1];
+w.eval(app.slice(bridgeStart,bridgeEnd)+
+ '\nwindow.__readDraftSource=()=>('+sourceExpression+');');
 const numeric=['position_value','max_positions','stop_dollars',
  'coin_pnl_trailing_activation_dollars','coin_pnl_trailing_drop_dollars',
  'pnl_trailing_drop_dollars'];
@@ -41,6 +49,9 @@ w.collect=function(){
 w.renderStrategyDescription=function(){};
 w.syncSettingsSaveButtons=function(){w.collect()};
 w.renderSettings=function(){
+ const source=w.__readDraftSource();
+ w.formDraft=structuredClone(source);
+ w.dirty=false;
  area.replaceChildren();
  let tf=d.getElementById('strategyTf');
  if(!tf){const label=w.field('Signal timeframe','strategyTf',w.formDraft.timeframe);
@@ -76,6 +87,8 @@ async function choose(strategy){
  check(id('pnl_trailing_close_scope').options.length===3,'Three basket choices');
  await choose('ob_strength_72h_50');
  let c=w.collect();
+ check(w.formDraft.strategy==='ob_strength_72h_50','Draft strategy survives rendering');
+ check(w.savedSettings.strategy==='combined_ob1h_sma50200_30m','Saved account settings remain unchanged');
  check(c.position_value===100&&c.max_positions===50&&c.stop_dollars===.5,'OB defaults');
  check(c.symbols.length===50&&!c.combined_sma_entries_enabled,'OB-only and fifty coins');
  check(c.coin_pnl_trailing_activation_dollars===2&&c.coin_pnl_trailing_drop_dollars===.1,'OB trailing');
@@ -103,7 +116,7 @@ async function choose(strategy){
  id('rebuildRestoreDefaults').click();
  c=w.collect();
  check(c.macd_fast===12&&c.macd_daily_open_filter&&c.entry_profile.schedule_enabled,'Restore defaults');
- for(let i=0;i<3;i++)w.renderSettings();
+ for(let i=0;i<3;i++)w.renderSettingsDraft(w.collect());
  check(d.querySelectorAll('#macd_fast').length===1,'No duplicated period controls');
  check(d.querySelectorAll('#pnl_trailing_close_scope').length===1,'No duplicated basket controls');
  await choose('ob_strength_72h_50');

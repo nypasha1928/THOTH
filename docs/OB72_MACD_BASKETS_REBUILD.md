@@ -82,3 +82,15 @@ The three added scripts now use defer, matching app.js and the existing helpers.
 Their URLs use cache version rebuild-2. Four regression tests verify deferred
 execution, dependency order, cache version and asset presence. Authentication,
 trading code, CSS and deployment configuration are unchanged by this correction.
+
+## Strategy draft-rendering correction
+
+New strategy selection now uses an explicit draft-rendering bridge. The normal
+renderer continues to reload saved settings; the bridge supplies draft settings
+without changing the saved account model. Preset selection preserves unrelated
+unsaved settings through the existing collector.
+
+The UI fixture now models the saved-settings reset behavior and uses the actual
+draft bridge and native configuration-source expression. Its 42 control checks
+pass. Script-loading tests pass with updated cache versions. This correction
+does not change trading logic, account data, CSS or deployment configuration.

@@ -52,8 +52,17 @@ function field(label,id,value,type='number',attributes=''){
  if(attributes){for(const [key,value]of Object.entries(attributes))input.setAttribute(key,value)}
  wrapper.append(input);return wrapper;
 }
+let settingsDraftOverride=null;
+function renderSettingsDraft(draft){
+ const previous=settingsDraftOverride;
+ settingsDraftOverride=structuredClone(draft);
+ formDraft=structuredClone(draft);
+ try{renderSettings()}finally{settingsDraftOverride=previous}
+ dirty=true;
+ syncSettingsSaveButtons();
+}
 function renderSettings(){
- const tn=selectedAccount();const c=current().settings;$('fields').replaceChildren();renderEntrySchedule(c);
+ const tn=selectedAccount();const c=settingsDraftOverride??current().settings;$('fields').replaceChildren();renderEntrySchedule(c);
  const windowLabel=document.createElement('label');windowLabel.id='minuteEntryWindowLabel';windowLabel.textContent='Allow new entries only during the first minutes of each UTC hour';
  const windowSelect=document.createElement('select');windowSelect.id='minuteEntryWindow';
  for(const minutes of [5,10,15]){const option=document.createElement('option');option.value=String(minutes);option.textContent='First '+minutes+' minutes';windowSelect.append(option)}
