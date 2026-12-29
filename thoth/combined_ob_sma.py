@@ -25,6 +25,8 @@ DEFAULTS = dict(position_value=50, max_positions=10, stop_dollars=.5,
 
 
 def policy(strategy):
+    if strategy == OB60:
+        return {**POLICY, 'strategy':OB60, 'entry_hours':168}
     if strategy == OB72:
         return {**POLICY, 'strategy':OB72, 'version':1, 'entry_hours':72,
                 'all_week_defaults':[], 'schedule':'strict 72 New York hours',
@@ -38,6 +40,9 @@ def policy(strategy):
 
 
 def schedule_block(now, cfg=None, symbol=None):
+    # OB168_SCHEDULE_FIX: no strategy-imposed entry-hour restriction.
+    if cfg is not None and cfg.strategy == OB60:
+        return None
     if cfg is not None and cfg.strategy == OB72:
         from datetime import datetime
         from zoneinfo import ZoneInfo

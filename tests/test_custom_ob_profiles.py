@@ -34,7 +34,7 @@ class CustomOBProfiles(unittest.TestCase):
 
     def test_exact_weekly_hours_for_every_selected_coin(self):
         start=datetime(2026,12,21,tzinfo=ZoneInfo("America/New_York"))
-        for strategy,expected in ((OB60,60),(HYBRID,72)):
+        for strategy,expected in ((OB60,168),(HYBRID,72)):
             c=self.config(strategy)
             for symbol in c.symbols:
                 with self.subTest(strategy=strategy,symbol=symbol):

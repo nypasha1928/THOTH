@@ -1042,6 +1042,10 @@ class TestnetSupervisor:
         pending=state.get('schedule_exit',{}).get('active',False)
         result.update(flatten_pending=pending,daily_exit_enabled=state['config'].get('entry_daily_exit_enabled',False))
         if pending:result.update(enabled=True,applies=True,blocked=True,reason='Scheduled cutoff exit in progress; awaiting confirmed flat',next_open_at=None)
+        if state.get('config',{}).get('strategy')=='ob_strength_1h_60h':
+            result.update(enabled=False, applies=False, blocked=False,
+                          reason=None, next_open_at=None, entry_hours=168,
+                          combined_60_hours=False, combined_72_hours=False)
         return result
 
     def _manage_schedule_exit(self,active,cfg):

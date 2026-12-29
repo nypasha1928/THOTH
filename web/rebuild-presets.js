@@ -30,7 +30,7 @@
   function describe() {
     if (id('strategyLogic')?.value === 'ob_strength_1h_60h') {
       const description=id('strategyDescription');
-      if(description) description.textContent='OB Strength 1h · 60 New York entry hours/week · OB-only entries. Defaults: $50 market value per position, maximum 10 positions, $1 stop, per-coin trailing $2 activation / $0.10 giveback. Settings and coin selections remain editable. Open positions remain managed outside entry hours.';
+      if(description) description.textContent='OB Strength 1h · All week (168 hours) · OB-only entries. Defaults: $50 market value per position, maximum 10 positions, $1 stop, per-coin trailing $2 activation / $0.10 giveback. Settings and coin selections remain editable. Open positions remain managed outside entry hours.';
       return;
     }
 

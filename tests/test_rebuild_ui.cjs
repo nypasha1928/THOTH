@@ -65,6 +65,7 @@ w.renderSettings=function(){
   area.append(label);
  }
 };
+w.renderPnLTrailingStatus=function(){};
 w.renderSettings();
 for(const name of ['combined-exit-controls.js','rebuild-presets-data.js','rebuild-presets.js'])
  w.eval(fs.readFileSync(root+name,'utf8'));

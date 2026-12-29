@@ -89,3 +89,36 @@
   };
   mount();
 })();
+
+
+// Saved account settings, independent of unsaved settings-form edits.
+function combinedTrailingCloseReminder(settings) {
+  const mode=settings?.pnl_trailing_close_scope || 'all';
+  if(mode==='profitable') return 'Positions to close: positive positions only.';
+  if(mode==='gain_threshold') {
+    const value=Number(settings?.pnl_trailing_min_gain_percent ?? 50);
+    const gain=Number.isFinite(value)&&value>=0?value:50;
+    return 'Positions to close: price gain greater than '+gain+
+      '% only. Positions at or below '+gain+'% remain open.';
+  }
+  return 'Positions to close: all positions.';
+}
+(()=>{
+  const previous=renderPnLTrailingStatus;
+  renderPnLTrailingStatus=function(account,settings){
+    const result=previous(account,settings);
+    const panel=document.getElementById('pnlTrailingStatus');
+    if(panel){
+      let reminder=panel.querySelector('[data-combined-close-reminder]');
+      if(!reminder){
+        reminder=document.createElement('p');
+        reminder.setAttribute('data-combined-close-reminder','');
+        reminder.style.margin='.35rem 0 0';
+        reminder.style.overflowWrap='anywhere';
+        panel.append(reminder);
+      }
+      reminder.textContent=combinedTrailingCloseReminder(settings);
+    }
+    return result;
+  };
+})();

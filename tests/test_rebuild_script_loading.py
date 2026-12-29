@@ -35,9 +35,9 @@ class ScriptLoadingTests(unittest.TestCase):
 
     def test_cache_version_is_updated(self):
         expected = {
-            "combined-exit-controls.js": "rebuild-2",
+            "combined-exit-controls.js": "ob168-reminder-1",
             "rebuild-presets-data.js": "custom-slate-1",
-            "rebuild-presets.js": "custom-slate-1",
+            "rebuild-presets.js": "ob168-reminder-1",
         }
         for name in NEW:
             self.assertEqual(
