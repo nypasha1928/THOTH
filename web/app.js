@@ -90,7 +90,7 @@ function renderSettings(){
  beGroup.append(field('Enable per-coin breakeven','coin_breakeven_enabled',c.coin_breakeven_enabled,'checkbox'));
  beGroup.append(field('Breakeven trigger profit (USDT)','coin_breakeven_trigger_dollars',c.coin_breakeven_trigger_dollars??.2,'number',{min:'.001',step:'.001'}));
  beGroup.append(field('Breakeven close floor (USDT)','coin_breakeven_action_dollars',c.coin_breakeven_action_dollars??.1,'number',{min:'0',step:'.01'}));
- const beNote=document.createElement('p');beNote.className='note';beNote.textContent='After profit reaches the trigger, close this coin if profit falls to the fixed floor. The floor does not rise with profit. Floor must be below trigger. Applies to current managed positions. Changing these settings resets an untriggered cycle; a triggered close still completes. Other stops and trailing remain active. Server sampled; fees, slippage and delays can reduce realized profit.';beGroup.append(beNote);$('fields').prepend(beGroup);
+ const beNote=document.createElement('p');beNote.className='note';beNote.textContent='After profit reaches the trigger, close this coin if profit falls to the fixed floor. The floor does not rise with profit. Floor must be below trigger. Applies to current managed positions. Changing these settings resets an untriggered cycle; a triggered close still completes. Other stops and trailing remain active. Server sampled; fees, slippage and delays can reduce realized profit.';beGroup.append(beNote);$('fields').prepend(beGroup);$('fields').insertBefore(pnlGroup,beGroup);
  renderEquityTrailingSettings(c);
  $('strategyLogic').value=c.strategy;$('oppositeAction').value=c.opposite_action;renderStrategyDescription();
  $('lossStreakScope').value=c.loss_streak_scope;
