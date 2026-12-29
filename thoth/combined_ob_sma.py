@@ -8,8 +8,10 @@ STRATEGY = 'combined_ob1h_sma50200_30m'
 HYBRID = 'combined_ob_sma_72h_cake_ena'
 OB72 = 'ob_strength_72h_50'
 OB72_NAME = 'OB Strength 1h · 72 Hours · 50 Positions'
-STRATEGIES = (STRATEGY, HYBRID, OB72)
-HYBRID_NAME = 'OB Strength 1h · 72 Hours + CAKE/ENA All Week'
+OB60 = 'ob_strength_1h_60h'
+OB60_NAME = 'OB Strength 1h'
+STRATEGIES = (*(STRATEGY, HYBRID, OB72), OB60)
+HYBRID_NAME = 'OB Strength 1h · 72 Hours'
 NAME = 'OB Strength 1h · 60 Hours/Week'
 POLICY = dict(version=1, strategy=STRATEGY, ob_timeframe='60', sma_timeframe='30',
               fast=50, slow=200, entry_hours=60, timezone='America/New_York',
@@ -49,13 +51,26 @@ def schedule_block(now, cfg=None, symbol=None):
     from zoneinfo import ZoneInfo
     d=datetime.fromtimestamp(now,ZoneInfo('America/New_York'))
     if not _schedule_block(now) or (d.weekday() in (1,4) and d.hour>=16):return None
-    exceptions=set(cfg.hybrid72_all_week_symbols) & set(cfg.symbols)
-    eligible_exception = symbol in exceptions if symbol is not None else bool(exceptions)
-    if eligible_exception:return None
-    return 'Outside the 72-hour New York schedule; all-week permission applies only to selected exception coins'
+    return 'Outside the 72-hour New York entry schedule'
 
 
 def apply_preset(cfg):
+    if cfg.strategy == OB60:
+        values = cfg.model_dump()
+        if not cfg.ob60_preset_applied:
+            values.update(DEFAULTS)
+            values.update(position_value=50, max_positions=10, stop_dollars=1,
+                          coin_pnl_trailing_enabled=True,
+                          coin_pnl_trailing_activation_dollars=2,
+                          coin_pnl_trailing_drop_dollars=.1,
+                          coin_pnl_trailing_action='fixed',
+                          pnl_trailing_enabled=False,
+                          ob60_preset_applied=True)
+        values.update(combined_ob_entries_enabled=True,
+                      combined_sma_entries_enabled=False,
+                      hybrid72_all_week_symbols=[],
+                      ob_volatility_filter_enabled=False)
+        return type(cfg)(**values)
     if cfg.strategy not in STRATEGIES:return cfg
     if cfg.strategy == OB72:
         if cfg.ob72_50_preset_applied:
@@ -75,12 +90,14 @@ def apply_preset(cfg):
                 'pnl_trailing_close_scope':'all'}
         return type(cfg)(**{**cfg.model_dump(), **values,
                             'ob72_50_preset_applied':True})
+    if cfg.strategy==HYBRID:
+        cfg=type(cfg)(**{**cfg.model_dump(), 'hybrid72_all_week_symbols':[]})
     flag='hybrid72_preset_applied' if cfg.strategy==HYBRID else 'combined_ob_sma_preset_applied'
     if getattr(cfg,flag):return cfg
     defaults={**DEFAULTS}
     if cfg.strategy==HYBRID:
         defaults.update(coin_pnl_trailing_activation_dollars=1,
-                        hybrid72_all_week_symbols=['CAKEUSDT','ENAUSDT'])
+                        hybrid72_all_week_symbols=[])
     return type(cfg)(**{**cfg.model_dump(), **defaults, flag:True})
 
 

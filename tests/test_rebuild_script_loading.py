@@ -34,9 +34,16 @@ class ScriptLoadingTests(unittest.TestCase):
         self.assertEqual(positions,sorted(positions))
 
     def test_cache_version_is_updated(self):
+        expected = {
+            "combined-exit-controls.js": "rebuild-2",
+            "rebuild-presets-data.js": "custom-slate-1",
+            "rebuild-presets.js": "custom-slate-1",
+        }
         for name in NEW:
-            self.assertEqual(parse_qs(urlsplit(self.by_name[name]["src"]).query).get("v"),
-                             ["rebuild-3" if name=="rebuild-presets.js" else "rebuild-2"])
+            self.assertEqual(
+                parse_qs(urlsplit(self.by_name[name]["src"]).query).get("v"),
+                [expected[name]],
+            )
 
     def test_new_scripts_exist(self):
         for name in NEW:

@@ -1038,7 +1038,7 @@ class Runner:
         if cfg.strategy in ('combined_sma_trend_30m','macd_daily_open_thursday','combined_sma_trend_15m','combined_sweep_choch_30m'):
             from .entry_profile_runner import cycle
             return cycle(self,cfg,state,paced)
-        if cfg.strategy in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):return self.combined_cycle(cfg,state,paced)
+        if cfg.strategy in ('combined_ob1h_sma50200_30m', 'ob_strength_1h_60h','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):return self.combined_cycle(cfg,state,paced)
         # Paused entries still require position management; no unnecessary network when empty.
         symbols = cfg.symbols if state['status'] == 'running' else [p['symbol'] for p in state['positions']]
         from .tradfi import EXCLUDED_SYMBOLS

@@ -18,9 +18,9 @@ renderStrategyDescription=function(...args){
  const combined=isCombined();
  components.hidden=!combined;
  components.textContent=formDraft?.combined_sma_entries_enabled===true?'Saved legacy settings still include SMA entries. Pause entries, then save these OB-only settings before enabling again. Existing positions retain their exits.':'OB entries only. SMA entries are separate strategies; selecting this profile does not add them. Existing positions keep their original exits and protection.';
- exceptionBox.hidden=$('strategyLogic').value!==hybrid;
+ exceptionBox.hidden=true;
  exceptions.disabled=symbolsLocked();
- if(document.activeElement!==exceptions)exceptions.value=(formDraft?.hybrid72_all_week_symbols||['CAKEUSDT','ENAUSDT']).join(', ');
+ if(document.activeElement!==exceptions)exceptions.value=(formDraft?.hybrid72_all_week_symbols||[]).join(', ');
  $('strategyTf').closest('label').firstChild.textContent=combined?'Signal timeframe':'Strategy timeframe';
  $('strategyTf').querySelector('[value="60"]').textContent=combined?'OB 1h':'1 hour';
  if(!isCombined())return result;
@@ -58,7 +58,7 @@ $('strategyLogic').addEventListener('change',()=>{
   formDraft[key]=value;
   if($(key)){$(key).disabled=false;if($(key).type==='checkbox')$(key).checked=value;else $(key).value=value;}
  }
- if($('strategyLogic').value===hybrid){formDraft.hybrid72_preset_applied=true;formDraft.hybrid72_all_week_symbols=['CAKEUSDT','ENAUSDT'];}
+ if($('strategyLogic').value===hybrid){formDraft.hybrid72_preset_applied=true;formDraft.hybrid72_all_week_symbols=[];}
  else formDraft.combined_ob_sma_preset_applied=true;dirty=true;
  $('coin_pnl_trailing_enabled').dispatchEvent(new Event('input',{bubbles:true}));
  renderSymbolLists();renderWatchlist();renderScope();renderStrategyDescription();syncSettingsSaveButtons();

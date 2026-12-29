@@ -490,7 +490,7 @@ def chart(symbol: str, interval: str = '1', environment: str = 'live', lookback:
     # be reconstructed from OHLC; show labelled S/R reference arrows instead.
     display_strategy='sma_7_50' if cfg['strategy']=='sma_7_50_intrabar' else 'sr_breakout' if cfg['strategy'] in ('sr_hourly_intrabar','rsi_hourly_intrabar','sr_rsi_daily','sr_inverse_intrabar','sr_rsi_volume_gate','sr_order_block_gate','ob_sr_hour_gate','ob_sr_minute_hourly','sr_rsi_30m_delayed','sr_volume_intrabar','sr_4h_daily_unfiltered','trend_major_pullback_30m_close','trend_major_breakout_30m_close','major_pullback_30m_intrabar','order_block_intrabar','order_block_sr_intrabar','order_block_sr_1h','order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early') else cfg['strategy']
     if cfg['strategy'] in ('combined_sma_trend_30m','macd_daily_open_thursday','combined_sma_trend_15m','combined_sweep_choch_30m'):display_strategy='sr_breakout'
-    if cfg['strategy'] in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):display_strategy='sr_breakout'
+    if cfg['strategy'] in ('combined_ob1h_sma50200_30m', 'ob_strength_1h_60h','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):display_strategy='sr_breakout'
     if cfg['strategy'] in REJECTION_STRATEGIES and interval!='240':display_strategy='sr_breakout'
     if cfg['strategy'] in ('crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m') and interval!='60':display_strategy='sr_breakout'
     display_overrides=dict(major=True,minor=False,sma_enabled=False,sma_7_50_filter_enabled=False) if display_strategy=='sr_breakout' else {}
@@ -499,7 +499,7 @@ def chart(symbol: str, interval: str = '1', environment: str = 'live', lookback:
     if cfg['strategy'] in ('combined_sma_trend_30m','macd_daily_open_thursday','combined_sma_trend_15m','combined_sweep_choch_30m'):
         from .entry_profiles import reference
         analysis=reference(chart_cfg.model_copy(update={'strategy':cfg['strategy'],'entry_profile':TestnetSettings(**cfg).entry_profile,'timeframe':cfg['timeframe']}),history,interval,__import__('time').time())
-    if cfg['strategy'] in ('combined_ob1h_sma50200_30m','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):
+    if cfg['strategy'] in ('combined_ob1h_sma50200_30m', 'ob_strength_1h_60h','combined_ob_sma_72h_cake_ena','ob_strength_72h_50'):
         from .combined_ob_sma import reference
         analysis=reference(history,symbol,interval,__import__('time').time())
     volume_delta_status='';volume_delta_analysis=[]

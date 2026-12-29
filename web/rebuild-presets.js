@@ -9,10 +9,10 @@
     const select=id('strategyLogic');
     if (!select) return;
     let group=[...select.querySelectorAll('optgroup')]
-      .find(element=>/combined/i.test(element.label));
+      .find(element=>/custom|combined/i.test(element.label));
     if (!group) {
       group=document.createElement('optgroup');
-      group.label='Combined Strategies';
+      group.label='Custom Strategies';
       select.append(group);
     }
     for (const [key,preset] of Object.entries(presets)) {
@@ -28,6 +28,12 @@
   }
 
   function describe() {
+    if (id('strategyLogic')?.value === 'ob_strength_1h_60h') {
+      const description=id('strategyDescription');
+      if(description) description.textContent='OB Strength 1h · 60 New York entry hours/week · OB-only entries. Defaults: $50 market value per position, maximum 10 positions, $1 stop, per-coin trailing $2 activation / $0.10 giveback. Settings and coin selections remain editable. Open positions remain managed outside entry hours.';
+      return;
+    }
+
     const element=id('strategyDescription');
     const key=id('strategyLogic')?.value;
     if (!element || !presets[key]) return;

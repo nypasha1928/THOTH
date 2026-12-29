@@ -4,7 +4,7 @@ self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('push',event=>{
  let data={};try{data=event.data?.json()||{}}catch{}
  event.waitUntil(self.registration.showNotification(data.title||'THOTH alert',{
-  body:(data.body||'Open THOTH to check trading status.')+(Number.isFinite(data.paused_at)?'\n'+new Date(data.paused_at*1000).toLocaleString('en-US',{timeZone:'America/New_York',timeZoneName:'short'}):''),icon:'/icon-192.png',badge:'/icon-192.png',
+  body:(data.body||'Open THOTH to check trading status.')+(Number.isFinite(data.paused_at)?'\n'+new Date(data.paused_at*1000).toLocaleString('en-US',{timeZone:'America/New_York',timeZoneName:'short'}):''),icon:'/icon-192.png?v=slate-1',badge:'/icon-192.png?v=slate-1',
   requireInteraction:true,data:{url:'/'},tag:data.tag||undefined
  }));
 });

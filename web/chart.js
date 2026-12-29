@@ -1,3 +1,4 @@
+let chartInteractionEnabled=false;
 function srMarkerGroups(bar){
  const groups=new Map();
  for(const source of bar?.entry_sources||[]){const nested=source.replace(/^htf:[^:]+:/,'');const kind=nested.startsWith('sr_bounce:')?'bounce':nested.startsWith('sr_rejection:')?'rejection':nested.startsWith('sr:')?'breakout':null;if(kind){if(!groups.has(kind))groups.set(kind,[]);groups.get(kind).push(source)}}
@@ -201,6 +202,7 @@ window.addEventListener('resize',()=>{if(chartRows.length)draw()});
 // Wheel handling must be non-passive to zoom the plot instead of scrolling
 // the dashboard. Keep the candle under the pointer anchored when bounds allow.
 $('chart').addEventListener('wheel',e=>{
+ if(!chartInteractionEnabled)return;
  if(!chartRows.length||!chartGeometry||!Number.isFinite(e.deltaY)||e.deltaY===0)return;
  e.preventDefault();
  const g=chartGeometry,rect=$('chart').getBoundingClientRect();if((e.clientX-rect.left)/rect.width*g.W>=g.R){chartPriceZoom=Math.max(.05,Math.min(30,chartPriceZoom*(e.deltaY<0?.85:1/.85)));draw();return;}const fraction=Math.max(0,Math.min(1,((e.clientX-rect.left)/rect.width*g.W-g.L)/g.P));
@@ -210,3 +212,40 @@ $('chart').addEventListener('wheel',e=>{
  visibleBars=next;$('zoom').value=String(next);chartOffset=Math.max(0,Math.min(Math.max(0,chartRows.length-next),Math.round(chartRows.length-count-first)));
  inspectedCandle=null;draw();
 },{passive:false});
+
+// Click-to-interact focus for the chart surface.
+(()=>{
+ const surface=$('chart');
+ if(!surface)return;
+ function activate(enabled){
+  chartInteractionEnabled=Boolean(enabled);
+  surface.dataset.interactive=String(chartInteractionEnabled);
+  surface.style.setProperty('touch-action',
+    chartInteractionEnabled?'none':'pan-y pinch-zoom');
+ }
+ if(!surface.hasAttribute('tabindex'))surface.tabIndex=0;
+ surface.title=surface.title||'Click or tap to interact with the chart. Escape returns to page scrolling.';
+ surface.addEventListener('click',()=>activate(true),true);
+ surface.addEventListener('pointerdown',event=>{
+  if(event.pointerType==='touch'&&!chartInteractionEnabled){
+   event.stopImmediatePropagation();
+   return;
+  }
+  if(event.button===0||event.pointerType==='pen')activate(true);
+ },true);
+ surface.addEventListener('pointerleave',event=>{
+  if(!surface.hasPointerCapture?.(event.pointerId))activate(false);
+ });
+ document.addEventListener('pointerdown',event=>{
+  if(!surface.contains(event.target))activate(false);
+ },true);
+ document.addEventListener('keydown',event=>{
+  if(event.key==='Escape')activate(false);
+  else if(event.target===surface&&(event.key==='Enter'||event.key===' ')){
+   event.preventDefault();activate(true);
+  }
+ });
+ window.addEventListener('scroll',()=>activate(false),{capture:true,passive:true});
+ window.addEventListener('blur',()=>activate(false));
+ activate(false);
+})();

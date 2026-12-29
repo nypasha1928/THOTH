@@ -1,1 +1,22 @@
-{"name": "THOTH Paper Trading Desk", "short_name": "THOTH", "start_url": "/", "display": "standalone", "background_color": "#101918", "theme_color": "#101918", "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}]}
+{
+  "name": "THOTH Paper Trading Desk",
+  "short_name": "THOTH",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#586e87",
+  "theme_color": "#293b50",
+  "icons": [
+    {
+      "src": "/icon-192.png?v=slate-1",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png?v=slate-1",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
