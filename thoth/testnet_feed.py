@@ -13,7 +13,6 @@ class FeedAdapter:
     def __init__(self,supervisor):
         self.supervisor=supervisor
         self.path=supervisor.path
-        self.volatility_cache={}
         self.volume_delta_data={}
         self.volume_delta_25_data={}
         self.history_recovery={}
@@ -140,18 +139,6 @@ class FeedAdapter:
             frames={tf:report for (coin,tf),report in list(self.primary_frame_recovery.items()) if coin==symbol and (tf=='30')==(timeframe=='30')}
             self.primary_history_recovery[symbol]={'interval':timeframe,**status,'active':any(report.get('active') for report in frames.values()),'frames':frames}
         return rows
-
-    def volatility_inputs(self,symbol,now):
-        from .volatility import measure
-        boundary=int(now)//300*300
-        cached=self.volatility_cache.get(symbol)
-        if cached and cached.get('as_of')==boundary:return dict(cached)
-        # Include the forming candle without shortening the closed ATR window.
-        rows=self.supervisor.client.candles(symbol,'5',limit=306)
-        proof=dict(measure(rows,now),symbol=symbol,timeframe='5')
-        if proof.get('as_of')==boundary and proof.get('status') in ('low','normal','high'):
-            self.volatility_cache[symbol]=proof
-        return dict(proof)
 
     def closed_hour_inputs(self,symbol):
         """Repair real missing candles in bounded download work, never on the order path."""
