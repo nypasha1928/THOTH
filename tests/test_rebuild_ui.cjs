@@ -124,6 +124,35 @@ async function choose(strategy){
  check(!id('macd_fast'),'MACD controls removed for OB profile');
  check(styles()===originalStyles,'Stylesheets and colors unchanged');
  check(errors.length===0,errors.join('\n'));
- console.log('PASS: '+checks+' UI control checks; no account requests');
+
+ const beforeStandalone={
+   ...w.collect(),symbols:['ETHUSDT'],
+   position_value:75,max_positions:8,stop_dollars:.75,
+   coin_pnl_trailing_activation_dollars:1.5,
+   coin_pnl_trailing_drop_dollars:.2
+ };
+ w.renderSettingsDraft(beforeStandalone);
+ await choose('ob_strength_1h_standalone');
+ c=w.collect();
+ check(c.strategy==='ob_strength_1h_standalone','Standalone profile selected');
+ check(c.position_value===75&&c.max_positions===8&&c.stop_dollars===.75,
+       'Standalone selection preserves edited risk values');
+ check(c.coin_pnl_trailing_activation_dollars===1.5&&c.coin_pnl_trailing_drop_dollars===.2,
+       'Standalone selection preserves edited trailing');
+ check(JSON.stringify(c.symbols)===JSON.stringify(['ETHUSDT']),
+       'Standalone selection preserves chosen coins');
+ check(!c.combined_ob_entries_enabled&&!c.combined_sma_entries_enabled,
+       'Standalone selection has no combined entry dependency');
+ check(!c.ob_volatility_filter_enabled&&!c.ob_volatility_schedule_enabled,
+       'Standalone selection has no volatility permission');
+ const visibleStandalone=[...id('strategyLogic').options].filter(
+   o=>o.value==='ob_strength_1h_standalone'&&!o.hidden&&!o.disabled);
+ check(visibleStandalone.length===1&&visibleStandalone[0].textContent==='OB Strength 1h',
+       'One replacement with exact displayed name');
+ check(![...id('strategyLogic').options].some(
+   o=>o.value==='ob_strength_1h_60h'&&!o.hidden&&!o.disabled),
+       'Retired profile unavailable for new selection');
+ check(styles()===originalStyles,'Standalone selection leaves colors unchanged');
+console.log('PASS: '+checks+' UI control checks; no account requests');
  dom.window.close();
 })().catch(error=>{console.error(error.stack);dom.window.close();process.exitCode=1});

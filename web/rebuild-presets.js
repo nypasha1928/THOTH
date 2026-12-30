@@ -28,7 +28,7 @@
   }
 
   function describe() {
-    if (id('strategyLogic')?.value === 'ob_strength_1h_60h') {
+    if (id('strategyLogic')?.value === 'ob_strength_1h_standalone') {
       const description=id('strategyDescription');
       if(description) description.textContent='OB Strength 1h · All week (168 hours) · OB-only entries. Defaults: $50 market value per position, maximum 10 positions, $1 stop, per-coin trailing $2 activation / $0.10 giveback. Settings and coin selections remain editable. Open positions remain managed outside entry hours.';
       return;
@@ -61,6 +61,10 @@
   }
 
   function choose(key) {
+    if(key==='ob_strength_1h_standalone' && Array.isArray(formDraft?.symbols)){
+      presets[key].symbols=[...formDraft.symbols];
+    }
+
     const preset=presets[key];
     if (!preset) return;
     const previous=collect();
@@ -153,4 +157,29 @@
   });
   populate();
   if (id('strategyTf')) mount();
+})();
+
+
+// Keep the retired profile available for saved state, not for new selection.
+(()=>{
+  function hideRetiredOBProfile(){
+    const select=document.getElementById('strategyLogic');
+    if(!select)return;
+    let option=[...select.options].find(o=>o.value==='ob_strength_1h_60h');
+    if(!option){
+      option=document.createElement('option');
+      option.value='ob_strength_1h_60h';
+      option.textContent='OB Strength 1h';
+      select.append(option);
+    }
+    option.hidden=true;
+    option.disabled=true;
+  }
+  const previous=renderSettings;
+  renderSettings=function(...args){
+    const result=previous(...args);
+    hideRetiredOBProfile();
+    return result;
+  };
+  hideRetiredOBProfile();
 })();

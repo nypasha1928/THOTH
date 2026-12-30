@@ -194,7 +194,7 @@ class FeedAdapter:
             if interval=='30':return self.staged_primary_inputs(symbol,'30')
             raise ValueError('Combined strategy requires 1h and 30m feeds')
         if cfg.timeframe!=interval:raise ValueError('Strategy timeframe changed during download; waiting for next scan')
-        if cfg.strategy in ('crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m'):return self.closed_hour_inputs(symbol)
+        if cfg.strategy in ('crypto_ob_strength_1h_all50_closeonly', 'crypto_ob_strength_1h_volatility5m', 'ob_strength_1h_standalone'):return self.closed_hour_inputs(symbol)
         if cfg.strategy in REJECTION_STRATEGIES:return self.staged_primary_inputs(symbol,'240')
         if cfg.strategy in ('order_block_sr_1h_inverted_close','order_block_sr_1h_close','order_block_sr_1h_early'):
             return self.closed_hour_inputs(symbol)

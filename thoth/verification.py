@@ -39,7 +39,7 @@ def strategy_fingerprint(cfg):
     if values.get('strategy')=='ob_4h_second_rejection_close':
         from .ob_second_rejection import POLICY
         parameters['ob_second_rejection_v1']=POLICY
-    if values.get('strategy') in ('crypto_ob_strength_1h_all50_closeonly','crypto_ob_strength_1h_volatility5m'):
+    if values.get('strategy') in ('crypto_ob_strength_1h_all50_closeonly', 'crypto_ob_strength_1h_volatility5m', 'ob_strength_1h_standalone'):
         from .crypto_ob_all50 import POLICY
         parameters['crypto_ob_all50_v1']=POLICY
     if values.get('strategy') in (OB175,SMA_FIRST):
