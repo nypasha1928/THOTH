@@ -135,12 +135,12 @@ async function choose(strategy){
  await choose('ob_strength_1h_standalone');
  c=w.collect();
  check(c.strategy==='ob_strength_1h_standalone','Standalone profile selected');
- check(c.position_value===75&&c.max_positions===8&&c.stop_dollars===.75,
-       'Standalone selection preserves edited risk values');
- check(c.coin_pnl_trailing_activation_dollars===1.5&&c.coin_pnl_trailing_drop_dollars===.2,
-       'Standalone selection preserves edited trailing');
- check(JSON.stringify(c.symbols)===JSON.stringify(['ETHUSDT']),
-       'Standalone selection preserves chosen coins');
+ check(c.position_value===50&&c.max_positions===10&&c.stop_dollars===1,
+       'Standalone draft loads customer risk defaults');
+ check(c.coin_pnl_trailing_activation_dollars===2&&c.coin_pnl_trailing_drop_dollars===.1,
+       'Standalone draft loads customer trailing defaults');
+ check(c.symbols.length===50&&c.symbols.includes('ETHUSDT'),
+       'Standalone draft loads all 50 customer coins');
  check(!c.combined_ob_entries_enabled&&!c.combined_sma_entries_enabled,
        'Standalone selection has no combined entry dependency');
  check(!c.ob_volatility_filter_enabled&&!c.ob_volatility_schedule_enabled,

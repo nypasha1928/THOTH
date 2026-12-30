@@ -30,7 +30,7 @@
   function describe() {
     if (id('strategyLogic')?.value === 'ob_strength_1h_standalone') {
       const description=id('strategyDescription');
-      if(description) description.textContent='OB Strength 1h · All week (168 hours) · OB-only entries. Defaults: $50 market value per position, maximum 10 positions, $1 stop, per-coin trailing $2 activation / $0.10 giveback. Settings and coin selections remain editable. Open positions remain managed outside entry hours.';
+      if(description) description.textContent='OB Strength 1h · All week (168 hours) · Closed hourly OB formations. Opposite formation at entry minimum ×32/33 closes only. Defaults: $50 market value per position, maximum 10 positions, $1 stop, per-coin trailing $2 activation / $0.10 giveback. Settings and coin selections remain editable. Open positions remain managed when entries are paused.';
       return;
     }
 
@@ -61,10 +61,6 @@
   }
 
   function choose(key) {
-    if(key==='ob_strength_1h_standalone' && Array.isArray(formDraft?.symbols)){
-      presets[key].symbols=[...formDraft.symbols];
-    }
-
     const preset=presets[key];
     if (!preset) return;
     const previous=collect();
