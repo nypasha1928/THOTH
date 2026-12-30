@@ -46,20 +46,10 @@ function syncCryptoStrengthSettings(){
   $('strategyDescription').textContent='CLOSED1h OB · ALL50 per-coin strengths · NO SMA/Daily/hour block · 3% Lower Exit · Close only · Editable defaults: $50 notional / max10 / $0.50 stop / per-coin trailing $2 trigger + $0.10 fixed drop. Review and save; does not enable orders.';
  }
  if(vol){
-  section.querySelector('summary').textContent='OB Strength 1h · closed5m volatility permission';
-  section.querySelector('p').textContent='CLOSED1h formed OB, exact frozen50 strengths, no SMA. Latest CLOSED5m ATR14% compared with preceding288 median: Low<=0.75x blocks; Normal/High permit. Missing/stale evidence blocks entry only. New York/DST: Wed/Thu all day; Mon/Tue/Fri16 and21; Sat/Sun04,08,23. Opposite32/33 exits close only regardless of these gates. Defaults: $50 notional, cap10, $1 stop, per-coin trailing$2/$0.10. Editable risk settings; custom settings are untested. No automatic order activation.';
-  $('strategyDescription').textContent='OB Strength: CLOSED1h entry signal + CLOSED5m Normal/High volatility permission · 60 New York hours/week · Close only · Editable defaults.';
+  section.querySelector('summary').textContent='OB Strength 1h · Entry and exit strengths';
+  section.querySelector('p').textContent='New configuration using the archived All 50 thresholds. Confirm formed Order Blocks on closed 1-hour candles. All 168 weekly hours are eligible by default. Opposite signals close only at 32/33 of the entry threshold. Defaults: $50 notional, cap 10, $1 stop, per-coin trailing at $2 with a $0.10 giveback. Risk settings remain editable.';
+  $('strategyDescription').textContent='OB Strength 1h · Closed 1-hour formations · All 168 weekly hours by default · Opposite close only';
  }
- let controls=$('obVolatilityControls');
- if(vol&&!controls){
-  controls=document.createElement('div');controls.id='obVolatilityControls';
-  for(const [key,title] of [['ob_volatility_filter_enabled','Use closed5m volatility permission'],['ob_volatility_schedule_enabled','Use tested60-hour New York schedule']]){
-   const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.id=key;
-   input.oninput=()=>{formDraft[key]=input.checked;dirty=true;};label.append(input,title);controls.append(label);
-  }
-  section.append(controls);
- }
- if(controls){controls.hidden=!vol;for(const key of ['ob_volatility_filter_enabled','ob_volatility_schedule_enabled'])$(key).checked=formDraft?.[key]??true;}
  const thresholds=all50?cryptoAll50Data?.entry_thresholds:hours?cryptoHoursData?.entry_thresholds:cryptoStrengthData;
  if(thresholds){
   const box=$('cryptoStrengthValues');box.replaceChildren();
@@ -98,8 +88,8 @@ function applyCryptoStrengthExitPresetDraft(){
  $('pnl_trailing_enabled').checked=false;
  if($('strategyLogic').value!==cryptoSMAStrategy)$('coin_breakeven_enabled').checked=false;
  formDraft[cryptoPresetFlag()]=true;dirty=true;
- if($('strategyLogic').value===cryptoVolStrategy){formDraft.ob_volatility_filter_enabled=true;formDraft.ob_volatility_schedule_enabled=true;$('coin_pnl_trailing_enabled').dispatchEvent(new Event('input',{bubbles:true}));}
- $('cryptoExitPresetStatus').textContent=$('strategyLogic').value===cryptoVolStrategy?'Draft: $50 notional / cap10 / $1 stop / trailing$2/$0.10; volatility and60h gates ON. Editable; save does not enable orders.':all50?'Draft: $50 notional; max10; $0.50 stop; per-coin trailing $2 / $0.10; BE/combined OFF. Review and save; later edits stay editable.':hours?'Draft: $50 position value; maximum 10; $0.50 stop; per-coin trailing $2.50 / $0.10; breakeven and combined OFF. Save to apply.':'Draft: $0.50 stop; per-coin trailing ON · trigger $5.00 · fixed drop $0.10; combined OFF. Save settings to apply.';
+ if($('strategyLogic').value===cryptoVolStrategy)$('coin_pnl_trailing_enabled').dispatchEvent(new Event('input',{bubbles:true}));
+ $('cryptoExitPresetStatus').textContent=$('strategyLogic').value===cryptoVolStrategy?'Draft: $50 notional / cap10 / $1 stop / trailing $2/$0.10. Editable; save does not enable orders.':all50?'Draft: $50 notional; max10; $0.50 stop; per-coin trailing $2 / $0.10; BE/combined OFF. Review and save; later edits stay editable.':hours?'Draft: $50 position value; maximum 10; $0.50 stop; per-coin trailing $2.50 / $0.10; breakeven and combined OFF. Save to apply.':'Draft: $0.50 stop; per-coin trailing ON · trigger $5.00 · fixed drop $0.10; combined OFF. Save settings to apply.';
 }
 function stageCryptoStrengthExitPreset(){
  if(formDraft&&isCryptoStrength()&&!formDraft[cryptoPresetFlag()]){

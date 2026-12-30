@@ -190,7 +190,7 @@ class TestnetSupervisor:
             'monitor_failures':s.get('monitor_failures',[]),
             'entry_schedule':self._schedule_status(s),
             'exit_rules':{'closed_1m_sma7_14_cross':s['config']['strategy']=='volume_delta_1h_windows_sma7_14_exit','closed_1m_sma7':s['config']['strategy']=='volume_delta_1h_midpoint_sma7_exit','close_only':True},
-            'entry_filters':{'ob_volatility':{'enabled':s['config']['strategy']=='crypto_ob_strength_1h_volatility5m','filter_enabled':s['config'].get('ob_volatility_filter_enabled',True),'schedule_enabled':s['config'].get('ob_volatility_schedule_enabled',True),'timeframe':'5','allowed':['normal','high']},'crypto_ob_all50':{**ALL50_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_1h_all50_closeonly'},'ob_second_rejection':{**{**OB_RETEST_POLICY,'strategy':s['config']['strategy'] if s['config']['strategy'] in OB_STRATEGIES else 'ob_4h_second_rejection_close'},'enabled':s['config']['strategy'] in OB_STRATEGIES},'sma50_rejection':{**rejection_policy(SMA_FIRST),'enabled':s['config']['strategy']==SMA_FIRST},'crypto_ob_daily':{**CRYPTO_OB_DAILY_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_daily_sma750_hours','entry_block_reason':crypto_hours_reason(self.clock()) if s['config']['strategy']=='crypto_ob_strength_daily_sma750_hours' else None},'crypto_ob_hours':{**CRYPTO_OB_HOURS_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_sma200_hours','entry_block_reason':crypto_hours_reason(self.clock()) if s['config']['strategy']=='crypto_ob_strength_sma200_hours' else None},'crypto_ob_sma200':{**CRYPTO_OB_SMA200_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_sma200_closeonly'},'crypto_ob_strength':{'enabled':s['config']['strategy']=='crypto_ob_strength_1h_close','thresholds':dict(CRYPTO_OB_THRESHOLDS),'timeframe':'60','stop_dollars':CRYPTO_OB_STOP,'formations_only':True},'major_pullback_intrabar':{'enabled':s['config']['strategy']=='major_pullback_30m_intrabar','source_timeframe':'30','confirmation_timeframe':'15','sma200':False,'max_distance_atr':.25,'entry_buffer_bps':2,'fixed_entry_windows':False},'trend_breakout':{'enabled':s['config']['strategy']=='trend_major_breakout_30m_close','signal_timeframe':'30','max_distance_atr':.25,'entry_buffer_bps':2,'risk_mode':'saved_account_settings'},'trend_pullback':{'enabled':s['config']['strategy']=='trend_major_pullback_30m_close','signal_timeframe':'30','max_distance_atr':.25,'entry_buffer_bps':2,'risk_mode':'saved_account_settings'},'sma200':{'enabled':s['config']['strategy'] in ('crypto_ob_strength_sma200_hours','crypto_ob_strength_sma200_closeonly','order_block_sr_1h_early','trend_major_pullback_30m_close','trend_major_breakout_30m_close'),'period':200,'timeframe':'60','basis':'completed hourly candles','equality':'block','insufficient_data':'block'},'volume_delta':{'enabled':s['config']['strategy'] in ('volume_delta_intrabar','volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit'),'sma7_50':s['config']['volume_delta']['sma_filter'],'bull_type':s['config']['volume_delta']['bull_type'],'bear_type':s['config']['volume_delta']['bear_type'],'bullish':s['config']['volume_delta']['bullish'],'bearish':s['config']['volume_delta']['bearish']}},
+            'entry_filters':{'ob_volatility':{'enabled':s['config']['strategy']=='crypto_ob_strength_1h_volatility5m','filter_enabled':False,'schedule_enabled':False,'timeframe':'60'},'crypto_ob_all50':{**ALL50_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_1h_all50_closeonly'},'ob_second_rejection':{**{**OB_RETEST_POLICY,'strategy':s['config']['strategy'] if s['config']['strategy'] in OB_STRATEGIES else 'ob_4h_second_rejection_close'},'enabled':s['config']['strategy'] in OB_STRATEGIES},'sma50_rejection':{**rejection_policy(SMA_FIRST),'enabled':s['config']['strategy']==SMA_FIRST},'crypto_ob_daily':{**CRYPTO_OB_DAILY_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_daily_sma750_hours','entry_block_reason':crypto_hours_reason(self.clock()) if s['config']['strategy']=='crypto_ob_strength_daily_sma750_hours' else None},'crypto_ob_hours':{**CRYPTO_OB_HOURS_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_sma200_hours','entry_block_reason':crypto_hours_reason(self.clock()) if s['config']['strategy']=='crypto_ob_strength_sma200_hours' else None},'crypto_ob_sma200':{**CRYPTO_OB_SMA200_POLICY,'enabled':s['config']['strategy']=='crypto_ob_strength_sma200_closeonly'},'crypto_ob_strength':{'enabled':s['config']['strategy']=='crypto_ob_strength_1h_close','thresholds':dict(CRYPTO_OB_THRESHOLDS),'timeframe':'60','stop_dollars':CRYPTO_OB_STOP,'formations_only':True},'major_pullback_intrabar':{'enabled':s['config']['strategy']=='major_pullback_30m_intrabar','source_timeframe':'30','confirmation_timeframe':'15','sma200':False,'max_distance_atr':.25,'entry_buffer_bps':2,'fixed_entry_windows':False},'trend_breakout':{'enabled':s['config']['strategy']=='trend_major_breakout_30m_close','signal_timeframe':'30','max_distance_atr':.25,'entry_buffer_bps':2,'risk_mode':'saved_account_settings'},'trend_pullback':{'enabled':s['config']['strategy']=='trend_major_pullback_30m_close','signal_timeframe':'30','max_distance_atr':.25,'entry_buffer_bps':2,'risk_mode':'saved_account_settings'},'sma200':{'enabled':s['config']['strategy'] in ('crypto_ob_strength_sma200_hours','crypto_ob_strength_sma200_closeonly','order_block_sr_1h_early','trend_major_pullback_30m_close','trend_major_breakout_30m_close'),'period':200,'timeframe':'60','basis':'completed hourly candles','equality':'block','insufficient_data':'block'},'volume_delta':{'enabled':s['config']['strategy'] in ('volume_delta_intrabar','volume_delta_1h_midpoint','volume_delta_1h_midpoint_sma7_exit','volume_delta_1h_windows_sma7_14_exit','volume_delta_1h_windows_no_sma_exit'),'sma7_50':s['config']['volume_delta']['sma_filter'],'bull_type':s['config']['volume_delta']['bull_type'],'bear_type':s['config']['volume_delta']['bear_type'],'bullish':s['config']['volume_delta']['bullish'],'bearish':s['config']['volume_delta']['bearish']}},
             'last_portfolio_stop':s.get('last_portfolio_stop'),
             'hourly_entry_slot':dict(enabled=s['config']['strategy']=='ob_sr_minute_hourly',
                 used_count=len(self._minute_hour_symbols(s)) if s['config']['strategy']=='ob_sr_minute_hourly' else 0,
@@ -900,10 +900,6 @@ class TestnetSupervisor:
     def _schedule_entry_reason(self,cfg):
         if self.state.get('schedule_exit',{}).get('active'):
             return 'Scheduled daily cutoff: closing positions; waiting for confirmed flat and settlement'
-        if cfg.strategy=='crypto_ob_strength_1h_volatility5m' and cfg.ob_volatility_schedule_enabled:
-            from .ob_volatility import schedule_block
-            reason=schedule_block(self.clock())
-            if reason:return reason
         return schedule_reason(cfg,self.clock())
 
     def _schedule_status(self,state):
@@ -1406,8 +1402,7 @@ class TestnetSupervisor:
                     if current.strategy=='crypto_ob_strength_1h_volatility5m':
                         from .ob_volatility import validate_entry,validate_exit
                     check=validate_exit if self.state['owned'].get(symbol) else validate_entry
-                    options={'filter_enabled':current.ob_volatility_filter_enabled} if current.strategy=='crypto_ob_strength_1h_volatility5m' else {}
-                    try:check(symbol,observation['signal'],entry_context,self.clock(),**options)
+                    try:check(symbol,observation['signal'],entry_context,self.clock())
                     except ValueError as exc:
                         self._signal_decision(symbol,'skipped: '+str(exc),observation);continue
                 if current.strategy=='crypto_ob_strength_1h_close':
@@ -1637,8 +1632,7 @@ class TestnetSupervisor:
                         from .crypto_ob_all50 import validate_entry
                     if cfg.strategy=='crypto_ob_strength_1h_volatility5m':
                         from .ob_volatility import validate_entry
-                strength_options={'filter_enabled':cfg.ob_volatility_filter_enabled} if cfg.strategy=='crypto_ob_strength_1h_volatility5m' else {}
-                validate_entry(symbol,side,context,self.clock(),**strength_options)
+                validate_entry(symbol,side,context,self.clock())
             check_timing['instrument_lookup_started_at']=self.clock()
             instrument=self.instrument_cache.get(symbol)
             check_timing['instrument_rules_cached']=bool(instrument)
@@ -1851,7 +1845,7 @@ class TestnetSupervisor:
                 def guard():
                     reason=self._schedule_entry_reason(cfg)
                     if reason:return reason
-                    try:validate_entry(symbol,side,context,self.clock(),**strength_options)
+                    try:validate_entry(symbol,side,context,self.clock())
                     except ValueError as exc:return str(exc)
                     return None
             if cfg.strategy in REJECTION_STRATEGIES:

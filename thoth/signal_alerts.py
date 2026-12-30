@@ -31,6 +31,23 @@ def is_no_signal_check(item):
     return bool(item.get('strategy','').startswith('volume_delta') and 'no qualifying signal' in item.get('reason','').lower())
 
 
+# These profiles record the opening timestamp of the completed signal candle.
+CLOSED_HOURLY_OB = {
+    'crypto_ob_strength_1h_close', 'crypto_ob_strength_1h_all50_closeonly',
+    'crypto_ob_strength_1h_volatility5m', 'crypto_ob_strength_sma200_closeonly',
+    'crypto_ob_strength_sma200_hours', 'crypto_ob_strength_daily_sma750_hours',
+}
+
+
+def display_signal_time(item):
+    stamp = item.get('observed_at')
+    if (item.get('strategy') in CLOSED_HOURLY_OB and item.get('signal') in ('Long', 'Short')
+            and isinstance(stamp, (int, float)) and stamp > 0 and stamp % 3600 == 0
+            and item['time'] >= stamp + 3600):
+        return stamp + 3600
+    return stamp if stamp is not None else item['time']
+
+
 def decision_groups(records):
     groups={}
     for identity,payload in records:
@@ -83,6 +100,7 @@ def read_alerts(path,symbol=None,limit=50,offset=0,watch_ids=()):
                     code=execution_result.get('exchange_code')
                     if code is not None:item['reason']+=' (code '+str(code)+')'
     for item in candidates.values():
+        item['signal_time'] = display_signal_time(item)
         key=item.get('alert_key');owner=state.get('owned',{}).get(item['symbol'],{})
         if key and owner.get('link')==key and owner.get('close_link'):
             item['reason']='Closing position; awaiting settlement'

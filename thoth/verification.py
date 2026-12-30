@@ -27,7 +27,8 @@ def strategy_fingerprint(cfg):
     values=cfg.model_dump() if hasattr(cfg,'model_dump') else cfg
     parameters={k:values.get(k,'sr_breakout') if k=='strategy' else values.get(k,{}) if k in ('rsi','volume_delta','order_block') else values.get(k,20) if k=='sr_volume_period' else values.get(k,{'early_max_opposing_wick_pct':30,'early_min_distance_atr':.05,'early_max_distance_atr':.5}[k]) if k.startswith('early_') else values[k] for k in STRATEGY_FIELDS}
     if values.get('strategy')=='crypto_ob_strength_1h_volatility5m':
-        parameters['volatility_v1']={k:values.get(k,True) for k in ('ob_volatility_filter_enabled','ob_volatility_schedule_enabled')}
+        from .ob_volatility import POLICY as HOURLY_POLICY
+        parameters['ob_strength_1h_v1'] = HOURLY_POLICY
     if values.get('strategy')=='ob_4h_second_rejection_close':
         from .ob_second_rejection import POLICY
         parameters['ob_second_rejection_v1']=POLICY

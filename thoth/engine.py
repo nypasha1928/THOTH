@@ -243,11 +243,7 @@ class Engine:
                             from .ob_volatility import validate_entry,validate_exit
                         held=next((p for p in s['positions'] if p['symbol']==symbol),None)
                         check=validate_exit if held else validate_entry
-                        options={'filter_enabled':cfg.get('ob_volatility_filter_enabled',True)} if cfg['strategy']=='crypto_ob_strength_1h_volatility5m' else {}
-                        if cfg['strategy']=='crypto_ob_strength_1h_volatility5m' and not held and cfg.get('ob_volatility_schedule_enabled',True):
-                            from .ob_volatility import schedule_block
-                            if schedule_block(utcnow().timestamp()):continue
-                        check(symbol,observation['signal'],observation.get('entry_context'),utcnow().timestamp(),**options)
+                        check(symbol,observation['signal'],observation.get('entry_context'),utcnow().timestamp())
                     self._place(s, PaperOrder(symbol=symbol, side=observation['signal'],
                         price=observation['mark'], signal_id=f'{identity}:{symbol}:{stamp}'), origin='automatic')
                     if cfg['strategy'] in REJECTION_STRATEGIES:
