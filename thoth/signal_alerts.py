@@ -31,6 +31,23 @@ def is_no_signal_check(item):
     return bool(item.get('strategy','').startswith('volume_delta') and 'no qualifying signal' in item.get('reason','').lower())
 
 
+CLOSED_HOURLY_OB = {
+    'ob_strength_1h_standalone', 'crypto_ob_strength_1h_close',
+    'crypto_ob_strength_1h_all50_closeonly', 'crypto_ob_strength_1h_volatility5m',
+    'crypto_ob_strength_sma200_closeonly', 'crypto_ob_strength_sma200_hours',
+    'crypto_ob_strength_daily_sma750_hours',
+}
+
+
+def display_signal_time(item):
+    opened = item.get('observed_at')
+    if (item.get('strategy') in CLOSED_HOURLY_OB and item.get('signal') in ('Long', 'Short')
+            and isinstance(opened, (int, float)) and opened > 0 and opened % 3600 == 0
+            and item['time'] >= opened + 3600):
+        return opened + 3600
+    return opened if opened is not None else item['time']
+
+
 def decision_groups(records):
     groups={}
     for identity,payload in records:
@@ -83,6 +100,7 @@ def read_alerts(path,symbol=None,limit=50,offset=0,watch_ids=()):
                     code=execution_result.get('exchange_code')
                     if code is not None:item['reason']+=' (code '+str(code)+')'
     for item in candidates.values():
+        item['signal_time'] = display_signal_time(item)
         key=item.get('alert_key');owner=state.get('owned',{}).get(item['symbol'],{})
         if key and owner.get('link')==key and owner.get('close_link'):
             item['reason']='Closing position; awaiting settlement'

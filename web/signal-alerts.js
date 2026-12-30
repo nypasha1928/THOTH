@@ -21,7 +21,7 @@ function signalAlertsMarkup(){return `<section class="card"><h2>Signal alerts</h
 <div class="row"><button id="refreshSignalAlerts" type="button">Refresh alerts</button><button id="copyAllSignalAlerts" type="button">Copy all signal alerts</button><label><input id="signalAlertSound" type="checkbox"> Sound for new updates</label></div>
 <p class="note">Sound works while THOTH is open and visible and the browser permits audio. This is not phone push notification delivery.</p>
 <p id="signalAlertStatus" role="status" aria-live="polite"></p><p id="signalAlertCopyStatus" role="status"></p><textarea id="signalAlertCopyFallback" readonly hidden aria-label="Signal alerts report to copy"></textarea>
-<div class="table-scroll"><table><thead><tr><th>Observed (New York)</th><th>Coin</th><th>Direction</th><th>Source / crossing</th><th>Strategy</th><th>Status</th><th>Signal candle / entry distance</th></tr></thead><tbody id="signalAlertRows"></tbody></table></div>
+<div class="table-scroll"><table><thead><tr><th>Signal time (New York)</th><th>Coin</th><th>Direction</th><th>Source / crossing</th><th>Strategy</th><th>Status</th><th>Signal candle / entry distance</th></tr></thead><tbody id="signalAlertRows"></tbody></table></div>
 <div class="row"><button id="signalAlertsPrevious" type="button">← Newer</button><span id="signalAlertsPage"></span><button id="signalAlertsNext" type="button">Older →</button></div></section>`}
 function bindSignalAlerts(){
  $('copyAllSignalAlerts').onclick=copyAllSignalAlerts;
@@ -43,8 +43,8 @@ async function copyAllSignalAlerts(){
    'Exported: '+new Date().toISOString(),
    'Alerts: '+data.items.length+' · Unique coins: '+new Set(data.items.map(item=>item.symbol)).size,
    'Latest known outcomes for retained alerts; previously pruned updates and undetected signals are unavailable. A qualifying signal is not proof of an order or fill.',
-   ['Observed (New York)','Coin','Direction','Source / crossing','Strategy','Latest status','Original recorded reason','Execution phase','Signal candle / entry distance','Qualification diagnostics','Alert key'].join('\t')];
-  for(const item of data.items)lines.push([tradeTimestamp(item.observed_at??item.time),item.symbol,signalAlertDirection(item),signalAlertSources(item),strategyName(item.strategy),item.reason,item.original_reason,item.execution_phase,signalStretchText(item.signal_stretch),item.diagnostic?JSON.stringify(item.diagnostic):'Not recorded',item.alert_key].map(clean).join('\t'));
+   ['Signal time (New York)','Coin','Direction','Source / crossing','Strategy','Latest status','Original recorded reason','Execution phase','Signal candle / entry distance','Qualification diagnostics','Alert key'].join('\t')];
+  for(const item of data.items)lines.push([tradeTimestamp(item.signal_time??item.observed_at??item.time),item.symbol,signalAlertDirection(item),signalAlertSources(item),strategyName(item.strategy),item.reason,item.original_reason,item.execution_phase,signalStretchText(item.signal_stretch),item.diagnostic?JSON.stringify(item.diagnostic):'Not recorded',item.alert_key].map(clean).join('\t'));
   const report=lines.join('\n');
   try{await navigator.clipboard.writeText(report);status.textContent='Copied all '+data.items.length+' retained signal alerts. Paste them into the chat.'}
   catch{fallback.value=report;fallback.hidden=false;fallback.focus();fallback.select();status.textContent='Clipboard unavailable. Copy the selected report below.'}
@@ -94,7 +94,7 @@ async function loadSignalAlerts(){
   }
   $('signalAlertRows').replaceChildren();
   for(const item of data.items){
-   const row=document.createElement('tr'),time=document.createElement('td');time.append(tradeTimestamp(item.observed_at??item.time));row.append(time);
+   const row=document.createElement('tr'),time=document.createElement('td');time.append(tradeTimestamp(item.signal_time??item.observed_at??item.time));row.append(time);
    for(const value of [item.symbol,signalAlertDirection(item),signalAlertSources(item),strategyName(item.strategy),item.reason]){const cell=document.createElement('td');cell.textContent=value;row.append(cell)}
    const metrics=document.createElement('td');metrics.append(signalStretchCell(item.signal_stretch));row.append(metrics);
    $('signalAlertRows').append(row);

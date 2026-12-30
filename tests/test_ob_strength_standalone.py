@@ -54,6 +54,22 @@ class StandaloneExecutionTests(original_tests.ExecutionTests):
         super().setUp()
         self.assertEqual(self.service.state["config"]["strategy"],standalone.STRATEGY)
 
+    def test_alert_displays_close_time_and_keeps_candle_identity(self):
+        from thoth.signal_alerts import read_alerts
+        from json import loads
+        opened = datetime(2026, 12, 21, 12, tzinfo=ZoneInfo("America/New_York")).timestamp()
+        self.now[0] = opened + 3605
+        for reason in ("detected", "updated"):
+            self.service._signal_decision("ETHUSDT", reason, dict(time=opened, signal="Long"))
+        alerts = read_alerts(self.service.path)["items"]
+        self.assertEqual(len(alerts), 1)
+        self.assertEqual(alerts[0]["observed_at"], opened)
+        self.assertEqual(alerts[0]["signal_time"], opened + 3600)
+        with self.service.db() as db:
+            persisted = [loads(row[0]) for row in db.execute("SELECT payload FROM signal_decisions")]
+        self.assertEqual(len({row["alert_key"] for row in persisted}), 1)
+        self.assertTrue(all("signal_time" not in row for row in persisted))
+
     def test_no_strategy_hour_restriction(self):
         c=TestnetSettings(**self.service.state["config"])
         start=datetime(2026,12,21,tzinfo=ZoneInfo("America/New_York"))
