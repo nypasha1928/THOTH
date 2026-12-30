@@ -70,6 +70,21 @@ class StandaloneExecutionTests(original_tests.ExecutionTests):
         self.assertEqual(len({row["alert_key"] for row in persisted}), 1)
         self.assertTrue(all("signal_time" not in row for row in persisted))
 
+    def test_skipped_formation_displays_confirmation_time_without_direction(self):
+        from thoth.signal_alerts import read_alerts
+        opened = datetime(2026, 12, 30, 4, tzinfo=ZoneInfo("America/New_York")).timestamp()
+        self.now[0] = opened + 3604
+        self.service._signal_decision("ZECUSDT", "skipped: closed hourly OB diagnostic", {
+            "time": opened, "signal": None, "entry_sources": ["ob:bearish_formed"],
+            "signal_diagnostic": {
+                "timeframe": "60", "signal_bar": opened, "closed_at": opened + 3600,
+            },
+        })
+        item, = read_alerts(self.service.path)["items"]
+        self.assertEqual(item["observed_at"], opened)
+        self.assertEqual(item["signal_time"], opened + 3600)
+        self.assertIsNone(item["signal"])
+
     def test_no_strategy_hour_restriction(self):
         c=TestnetSettings(**self.service.state["config"])
         start=datetime(2026,12,21,tzinfo=ZoneInfo("America/New_York"))

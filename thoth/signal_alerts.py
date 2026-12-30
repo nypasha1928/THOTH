@@ -41,10 +41,15 @@ CLOSED_HOURLY_OB = {
 
 def display_signal_time(item):
     opened = item.get('observed_at')
-    if (item.get('strategy') in CLOSED_HOURLY_OB and item.get('signal') in ('Long', 'Short')
-            and isinstance(opened, (int, float)) and opened > 0 and opened % 3600 == 0
-            and item['time'] >= opened + 3600):
-        return opened + 3600
+    if (item.get('strategy') in CLOSED_HOURLY_OB and isinstance(opened, (int, float))
+            and opened > 0 and opened % 3600 == 0 and item['time'] >= opened + 3600):
+        closed = opened + 3600
+        diagnostic = item.get('diagnostic') or {}
+        confirmed = (diagnostic.get('timeframe') == '60'
+                     and diagnostic.get('signal_bar') == opened
+                     and diagnostic.get('closed_at') == closed)
+        if confirmed or item.get('signal') in ('Long', 'Short'):
+            return closed
     return opened if opened is not None else item['time']
 
 
